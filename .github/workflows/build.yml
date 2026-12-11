@@ -24,6 +24,8 @@ jobs:
 
       - name: Sync sources from Aidoku Community
         if: github.event_name != 'pull_request'
+        # If upstream is unavailable, keep building with the copies already in this repository.
+        continue-on-error: true
         run: |
           scripts/sync-upstream.sh
           if [[ -n "$(git status --porcelain)" ]]; then
