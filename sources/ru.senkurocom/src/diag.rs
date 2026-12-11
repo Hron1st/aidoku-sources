@@ -15,7 +15,6 @@ pub const LISTING_ID: &str = "api-debug";
 pub const KEY_PREFIX: &str = "__diag__/";
 const CHUNK: usize = 2500;
 
-const INTROSPECTION: &str = "query{__schema{queryType{name} mutationType{name} types{name kind fields(includeDeprecated:true){name args{name type{...T}} type{...T}} enumValues(includeDeprecated:true){name} inputFields{name type{...T}}}}} fragment T on __Type{kind name ofType{kind name ofType{kind name ofType{kind name}}}}";
 
 const KEYWORDS: [&str; 14] = [
 	"bookmark", "library", "viewer", "user", "profile", "list", "shelf", "favorit", "reading",
@@ -52,121 +51,215 @@ fn post(query: &str) -> core::result::Result<(i32, String), String> {
 	Ok((status, text))
 }
 
-fn type_name(t: &Value) -> String {
-	match t["kind"].as_str() {
-		Some("NON_NULL") => format!("{}!", type_name(&t["ofType"])),
-		Some("LIST") => format!("[{}]", type_name(&t["ofType"])),
-		_ => t["name"].as_str().unwrap_or("?").to_string(),
-	}
-}
 
 fn interesting(name: &str) -> bool {
 	let lower = name.to_lowercase();
 	!name.starts_with("__") && KEYWORDS.iter().any(|k| lower.contains(k))
 }
 
-fn field_line(field: &Value) -> String {
-	let args: Vec<String> = field["args"]
+
+
+const ROOT_CANDIDATES: &[&str] = &[
+	"viewer", "bookmarks", "bookmark", "mangaBookmarks", "mangaBookmark", "userBookmarks",
+	"viewerBookmarks", "bookmarkFolders", "user", "users", "userProfile", "profile", "library",
+	"mangaLibrary", "userLibrary", "libraryEntries", "lists", "mangaLists", "readingHistory",
+	"history", "mangaHistory", "readingProgress", "collections", "collection", "favorites",
+];
+
+const CANDIDATES: &[&str] = &[
+	"id", "slug", "name", "title", "username", "nickname", "status", "statuses", "type", "count",
+	"totalCount", "edges", "nodes", "node", "pageInfo", "cursor", "manga", "mangas", "chapter",
+	"chapters", "lastChapter", "lastReadChapter", "readChapter", "chapterNumber", "number",
+	"progress", "readAt", "createdAt", "updatedAt", "folder", "folders", "user", "profile",
+	"account", "settings", "bookmarks", "bookmark", "mangaBookmarks", "mangaBookmark",
+	"bookmarkFolders", "bookmarkFolder", "bookmarkLists", "bookmarkStatus", "library",
+	"libraries", "libraryEntries", "mangaLibrary", "lists", "list", "mangaLists", "collections",
+	"favorites", "favourites", "shelves", "readingList", "readingLists", "reading", "readings",
+	"history", "readingHistory", "mangaHistory", "readHistory", "readProgress", "mangaProgress",
+	"chapterProgress", "subscriptions", "follows", "statistics", "stats", "notifications",
+	"ratings", "votes", "mangaStatuses", "entries", "records", "isAuthenticated", "isLoggedIn",
+	"email", "role", "avatar", "viewerBookmark", "viewerStatus", "items", "branch", "readChapters",
+	"lastReadAt", "readCount", "mangaId", "chapterId", "position", "page",
+];
+
+/// Fields not worth exploring further.
+const SKIP_EXPAND: &[&str] = &[
+	"manga", "mangas", "pageInfo", "cover", "titles", "originalName", "avatar", "settings",
+	"notifications", "statistics", "stats", "ratings", "votes", "branch", "chapters", "chapter",
+];
+
+const MAX_REQUESTS: usize = 40;
+const MAX_DEPTH: usize = 4;
+
+/// Wraps `inner` into the selection path: ["viewer", "bookmarks"] -> viewer{bookmarks{inner}}.
+fn nest(path: &[String], inner: &str) -> String {
+	let mut query = String::from(inner);
+	for field in path.iter().rev() {
+		query = format!("{field}{{{query}}}");
+	}
+	format!("{{{query}}}")
+}
+
+/// First quoted word after `marker` in `message`.
+fn quoted_after(message: &str, marker: &str) -> Option<String> {
+	let rest = &message[message.find(marker)? + marker.len()..];
+	let start = rest.find('"')? + 1;
+	let end = rest[start..].find('"')? + start;
+	Some(rest[start..end].to_string())
+}
+
+struct Probe {
+	type_name: Option<String>,
+	existing: Vec<(String, Vec<String>)>,
+	hints: Vec<String>,
+	note: Option<String>,
+}
+
+/// Asks the server which of `candidates` exist at `path`.
+fn probe(path: &[String], candidates: &[&str], requests: &mut usize) -> Probe {
+	let mut result = Probe {
+		type_name: None,
+		existing: Vec::new(),
+		hints: Vec::new(),
+		note: None,
+	};
+	let inner = candidates
+		.iter()
+		.map(|c| format!("{c}{{__typename}}"))
+		.collect::<Vec<_>>()
+		.join(" ");
+	let query = nest(path, &inner);
+	*requests += 1;
+	let (status, text) = match post(&query) {
+		Ok(r) => r,
+		Err(e) => {
+			result.note = Some(format!("ошибка запроса: {e}"));
+			return result;
+		}
+	};
+	let json: Value = match serde_json::from_str(&text) {
+		Ok(v) => v,
+		Err(_) => {
+			let head: String = text.chars().take(300).collect();
+			result.note = Some(format!("HTTP {status}, не JSON: {head}"));
+			return result;
+		}
+	};
+	analyze(candidates, &json, status, result)
+}
+
+/// Sorts the server answer into existing fields, hints and notes.
+fn analyze(candidates: &[&str], json: &Value, status: i32, mut result: Probe) -> Probe {
+	let messages: Vec<String> = json["errors"]
 		.as_array()
-		.map(|args| {
-			args.iter()
-				.map(|a| format!("{}: {}", a["name"].as_str().unwrap_or("?"), type_name(&a["type"])))
+		.map(|errors| {
+			errors
+				.iter()
+				.filter_map(|e| e["message"].as_str().map(String::from))
 				.collect()
 		})
 		.unwrap_or_default();
-	let name = field["name"].as_str().unwrap_or("?");
-	if args.is_empty() {
-		format!("  {name}: {}", type_name(&field["type"]))
-	} else {
-		format!("  {name}({}): {}", args.join(", "), type_name(&field["type"]))
-	}
-}
 
-fn describe_type(out: &mut String, t: &Value) {
-	let name = t["name"].as_str().unwrap_or("?");
-	let kind = t["kind"].as_str().unwrap_or("?");
-	out.push_str(&format!("\n{kind} {name}\n"));
-	for key in ["fields", "inputFields"] {
-		if let Some(fields) = t[key].as_array() {
-			for f in fields {
-				out.push_str(&field_line(f));
-				out.push('\n');
+	let mut unknown: Vec<String> = Vec::new();
+	let mut about: Vec<(String, String)> = Vec::new();
+	for message in &messages {
+		if message.starts_with("Unknown field") {
+			if let Some(name) = quoted_after(message, "Unknown field") {
+				unknown.push(name);
 			}
+			if result.type_name.is_none() {
+				result.type_name = quoted_after(message, "on type");
+			}
+			if message.contains("Did you mean") {
+				let hint = &message[message.find("Did you mean").unwrap_or(0)..];
+				if !result.hints.iter().any(|h| h == hint) {
+					result.hints.push(hint.to_string());
+				}
+			}
+		} else if let Some(name) = quoted_after(message, "ield") {
+			about.push((name, message.clone()));
+		} else if result.note.is_none() {
+			result.note = Some(message.clone());
 		}
 	}
-	if let Some(values) = t["enumValues"].as_array() {
-		let names: Vec<&str> = values.iter().filter_map(|v| v["name"].as_str()).collect();
-		out.push_str(&format!("  = {}\n", names.join(" | ")));
+	if messages.is_empty() && json["data"].is_null() {
+		result.note = Some(format!("HTTP {status}, пустой ответ"));
 	}
+	// Only one error for many unknown names: the server stops at the first error.
+	if unknown.len() == 1 && messages.len() == 1 && candidates.len() > 1 {
+		result.note = Some("сервер сообщает только первую ошибку, поиск неполный".into());
+	}
+
+	for candidate in candidates {
+		if unknown.iter().any(|u| u == candidate) {
+			continue;
+		}
+		let notes: Vec<String> = about
+			.iter()
+			.filter(|(name, _)| name == candidate)
+			.map(|(_, message)| message.clone())
+			.collect();
+		result.existing.push((candidate.to_string(), notes));
+	}
+	result
+}
+
+fn is_scalar(notes: &[String]) -> bool {
+	notes.iter().any(|n| n.contains("must not have a selection") || n.contains("no subfields"))
 }
 
 /// Builds the report text.
 pub fn report() -> String {
 	let mut out = format!(
-		"Senkuro API: {}\nВход: {}\n",
+		"Senkuro API: {}\nВход: {}\nДиагностика v3: поиск полей\n",
 		api_url(),
 		if cookie_header().is_empty() { "нет" } else { "есть" }
 	);
 
-	let (status, text) = match post(INTROSPECTION) {
-		Ok(r) => r,
-		Err(e) => return format!("{out}\nОшибка запроса: {e}"),
-	};
-	out.push_str(&format!("HTTP {status}\n"));
+	let mut requests = 0usize;
+	let mut queue: Vec<(Vec<String>, bool)> = vec![(Vec::new(), true)];
+	let mut index = 0;
+	while index < queue.len() && requests < MAX_REQUESTS {
+		let (path, root) = queue[index].clone();
+		index += 1;
+		let candidates = if root { ROOT_CANDIDATES } else { CANDIDATES };
+		let result = probe(&path, candidates, &mut requests);
 
-	let json: Value = match serde_json::from_str(&text) {
-		Ok(v) => v,
-		Err(_) => {
-			let head: String = text.chars().take(1500).collect();
-			return format!("{out}\nОтвет не JSON:\n{head}");
+		let shown = if path.is_empty() { "Query".to_string() } else { path.join(".") };
+		out.push_str(&format!(
+			"\n[{shown}] тип {}\n",
+			result.type_name.as_deref().unwrap_or("?")
+		));
+		if let Some(note) = &result.note {
+			out.push_str(&format!("  ! {note}\n"));
 		}
-	};
-	if let Some(errors) = json["errors"].as_array() {
-		for e in errors {
-			out.push_str(&format!("Ошибка: {}\n", e["message"].as_str().unwrap_or("?")));
+		if result.existing.len() == candidates.len() && result.note.is_some() {
+			out.push_str("  (ответ не разобран, пропускаю)\n");
+			continue;
 		}
-	}
-
-	let schema = &json["data"]["__schema"];
-	let Some(types) = schema["types"].as_array() else {
-		out.push_str("\nСхема недоступна (интроспекция отключена?).\n");
-		for guess in ["{viewer{__typename}}", "{me{__typename}}", "{currentUser{__typename}}"] {
-			match post(guess) {
-				Ok((s, t)) => {
-					let head: String = t.chars().take(400).collect();
-					out.push_str(&format!("\n{guess} -> HTTP {s}\n{head}\n"));
+		for (name, notes) in &result.existing {
+			if notes.is_empty() {
+				out.push_str(&format!("  + {name}\n"));
+			} else {
+				for note in notes {
+					out.push_str(&format!("  + {name}: {note}\n"));
 				}
-				Err(e) => out.push_str(&format!("\n{guess} -> {e}\n")),
+			}
+			let expand = path.len() < MAX_DEPTH
+				&& !is_scalar(notes)
+				&& !SKIP_EXPAND.contains(&name.as_str())
+				&& !(root && name != "viewer" && !interesting(name));
+			if expand {
+				let mut child = path.clone();
+				child.push(name.clone());
+				queue.push((child, false));
 			}
 		}
-		return out;
-	};
-
-	let query_name = schema["queryType"]["name"].as_str().unwrap_or("Query");
-	let mutation_name = schema["mutationType"]["name"].as_str().unwrap_or("Mutation");
-
-	for t in types {
-		if t["name"].as_str() == Some(query_name) {
-			out.push_str("\n== Запросы ==");
-			describe_type(&mut out, t);
+		for hint in &result.hints {
+			out.push_str(&format!("  ? {hint}\n"));
 		}
 	}
-	for t in types {
-		if t["name"].as_str() == Some(mutation_name) {
-			let names: Vec<&str> = t["fields"]
-				.as_array()
-				.map(|f| f.iter().filter_map(|x| x["name"].as_str()).collect())
-				.unwrap_or_default();
-			out.push_str(&format!("\n== Мутации ==\n{}\n", names.join(", ")));
-		}
-	}
-	out.push_str("\n== Типы про закладки и пользователя ==");
-	for t in types {
-		let name = t["name"].as_str().unwrap_or("");
-		if name != query_name && name != mutation_name && interesting(name) {
-			describe_type(&mut out, t);
-		}
-	}
+	out.push_str(&format!("\nЗапросов: {requests}\n"));
 	out
 }
 
@@ -235,15 +328,29 @@ mod tests {
 	use super::*;
 	use aidoku_test::aidoku_test;
 
+	fn empty() -> Probe {
+		Probe { type_name: None, existing: Vec::new(), hints: Vec::new(), note: None }
+	}
+
 	#[aidoku_test]
-	fn formats_types() {
-		let field: Value = serde_json::from_str(r#"{"name":"bookmarks","args":[{"name":"first","type":{"kind":"SCALAR","name":"Int"}}],"type":{"kind":"NON_NULL","name":null,"ofType":{"kind":"LIST","name":null,"ofType":{"kind":"OBJECT","name":"Bookmark"}}}}"#).unwrap();
-		assert_eq!(field_line(&field), "  bookmarks(first: Int): [Bookmark]!");
-		assert!(interesting("MangaBookmark"));
-		assert!(!interesting("__Type"));
-		let text = "a\n".repeat(3000);
-		let parts = chunks(&text);
-		assert!(parts.len() > 1);
-		assert_eq!(parts.concat(), text);
+	fn finds_existing_fields() {
+		let json: Value = serde_json::from_str(r#"{"data":null,"errors":[
+			{"message":"Unknown field \"me\" on type \"ViewerRoot\". Did you mean \"meta\"?"},
+			{"message":"Unknown field \"library\" on type \"ViewerRoot\"."},
+			{"message":"Field \"id\" must not have a selection since type \"ID!\" has no subfields."}
+		]}"#).unwrap();
+		let probe = analyze(&["me", "library", "id", "bookmarks"], &json, 200, empty());
+		assert_eq!(probe.type_name.as_deref(), Some("ViewerRoot"));
+		let names: Vec<&str> = probe.existing.iter().map(|(n, _)| n.as_str()).collect();
+		assert_eq!(names, ["id", "bookmarks"]);
+		assert!(is_scalar(&probe.existing[0].1));
+		assert_eq!(probe.hints.len(), 1);
+	}
+
+	#[aidoku_test]
+	fn nests_path() {
+		let path = ["viewer".to_string(), "bookmarks".to_string()];
+		assert_eq!(nest(&path, "id"), "{viewer{bookmarks{id}}}");
+		assert_eq!(nest(&[], "viewer{id}"), "{viewer{id}}");
 	}
 }
