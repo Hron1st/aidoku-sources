@@ -6,7 +6,7 @@ on:
   pull_request:
   workflow_dispatch:
   schedule:
-    # Daily check for updates of sources copied from Aidoku Community.
+    # Daily check for changes in the official Aidoku Community sources.
     - cron: "17 3 * * *"
 
 concurrency:
@@ -33,30 +33,28 @@ jobs:
       # Third-party actions are pinned by commit, the comment shows the version.
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
 
-      - name: Sync sources from Aidoku Community
-        id: sync
+      - name: Check official Aidoku Community sources
         if: github.event_name != 'pull_request'
-        # If upstream is unavailable, keep building with the copies already in this repository.
+        # If upstream is unavailable, skip the check and keep building.
         continue-on-error: true
         run: |
-          had_tree=false
-          [[ -f third_party/aidoku-community/ru.senkuro.tree ]] && had_tree=true
-          scripts/sync-upstream.sh
-          if $had_tree && ! git diff --quiet -- third_party/aidoku-community/ru.senkuro.tree; then
-            scripts/notify.sh "Официальный Senkuro обновился" "В Aidoku Community изменили источник ru.senkuro. Наш Senkuro (.com) сделан на его основе и сам эти правки не получает.
+          changes="$(scripts/check-upstream.sh | tee /dev/stderr | sed -n 's/^CHANGED //p')"
+          for path in $changes; do
+            name="$(basename "$path")"
+            scripts/notify.sh "Официальный $name обновился" "В Aidoku Community изменили $path. Наша копия сама эти правки не получает.
 
-          Что изменилось: https://github.com/Aidoku-Community/sources/commits/main/sources/ru.senkuro
+          Что изменилось: https://github.com/Aidoku-Community/sources/commits/main/$path
 
-          Если там исправление ошибки, перенеси его в sources/ru.senkurocom и подними version в res/source.json. Потом закрой этот issue." || true
-          fi
-          if [[ -n "$(git status --porcelain)" ]]; then
+          Если там исправление ошибки, перенеси его в нашу копию, подними version у источников и закрой этот issue." || true
+          done
+          if [[ -n "$(git status --porcelain -- third_party)" ]]; then
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add -A
-            git commit -m "Sync sources from Aidoku Community ($(cut -d@ -f2 third_party/aidoku-community/REVISION | tr -d ' ' | cut -c1-7))"
+            git add third_party
+            git commit -m "Record official Aidoku Community versions"
             git push
           else
-            echo "Already up to date"
+            echo "No changes upstream"
           fi
 
       - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master

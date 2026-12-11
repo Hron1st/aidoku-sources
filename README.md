@@ -105,9 +105,9 @@ COM-X проверяет браузер, прежде чем показать с
 
 ## MangaLib
 
-Это официальный источник MangaLib из [Aidoku Community](https://github.com/Aidoku-Community/sources) без изменений. ID тот же (`ru.mangalib`), поэтому библиотека и прогресс сохраняются, если раньше ты ставил MangaLib из официального списка.
+Наша копия официального источника MangaLib из [Aidoku Community](https://github.com/Aidoku-Community/sources). Мы ведём её сами и можем дорабатывать. ID тот же (`ru.mangalib`), поэтому библиотека и прогресс сохраняются, если раньше ты ставил MangaLib из официального списка.
 
-Если у тебя добавлены оба списка (этот и Aidoku Community), MangaLib будет в обоих. Это один и тот же источник, ставь любой.
+Если у тебя добавлены оба списка, Aidoku ставит версию с бо́льшим номером. Чтобы оставаться на нашей, держи только список Hronix.
 
 ### Домен
 
@@ -121,7 +121,7 @@ COM-X проверяет браузер, прежде чем показать с
 
 ## Remanga
 
-Это официальный источник Remanga из [Aidoku Community](https://github.com/Aidoku-Community/sources) без изменений. ID тот же (`ru.remanga`), библиотека и прогресс сохраняются.
+Наша копия официального источника Remanga из [Aidoku Community](https://github.com/Aidoku-Community/sources). Мы ведём её сами. ID тот же (`ru.remanga`), библиотека и прогресс сохраняются.
 
 ### Вход
 
@@ -190,19 +190,19 @@ sources/
     src/net.rs        запросы, cookies, проверка браузера через WebView
     src/parser.rs     разбор HTML и window.__DATA__
     res/              source.json, filters.json, settings.json, icon.png
-  ru.mangalib/        MangaLib, копия из Aidoku Community
-  ru.remanga/         Remanga, копия из Aidoku Community
+  ru.mangalib/        MangaLib, наша копия источника Aidoku Community
+  ru.remanga/         Remanga, наша копия источника Aidoku Community
   ru.senkurocom/      Senkuro с выбором домена
     src/lib.rs        функции Source, домен, вход
     src/graphql.rs    запросы GraphQL
     src/bookmarks.rs  «Мои закладки»
     res/              source.json, settings.json, icon.png
 .github/workflows/build.yml   сборка и публикация
-templates/libgroup/           общий код Lib-сайтов, копия из Aidoku Community
-scripts/sync-upstream.sh      обновление копий из Aidoku Community
+templates/libgroup/           общий код Lib-сайтов, наша копия из Aidoku Community
+scripts/check-upstream.sh     слежение за официальными источниками Aidoku Community
 scripts/package-sources.sh    тесты, сборка и проверка источников
 scripts/notify.sh             issue на GitHub при проблемах
-third_party/aidoku-community/ лицензии, версия скопированного кода, версия официального Senkuro
+third_party/aidoku-community/ лицензии и записанные версии официальных источников
 site/index.html               страница установки на GitHub Pages
 ```
 
@@ -226,23 +226,15 @@ site/index.html               страница установки на GitHub Pa
 
 Каждый день в 03:17 UTC сборка запускается сама. GitHub выключает такие запуски через 60 дней без коммитов, поэтому последний шаг сборки заново включает расписание через API. Если расписание всё же выключилось, включи его: Actions → Build sources → Enable workflow.
 
-### MangaLib, Remanga и обновления из Aidoku Community
+### Наши копии и официальные источники
 
-`sources/ru.mangalib`, `sources/ru.remanga` и `templates/libgroup` скопированы из Aidoku Community без изменений. Не правь эти папки здесь: при следующем обновлении правки сотрутся. Обновить копию:
+`sources/ru.mangalib`, `sources/ru.remanga`, `templates/libgroup` (общий код MangaLib) и `sources/ru.senkurocom` сделаны на основе источников Aidoku Community. Это наши копии: их можно править, сами они не обновляются.
 
-```sh
-scripts/sync-upstream.sh
-```
+Каждый день сборка запускает `scripts/check-upstream.sh`. Скрипт сравнивает официальные версии с записанными в `third_party/aidoku-community/*.tree`. Если официальный источник изменился, на GitHub появляется issue «Официальный … обновился» со ссылкой на изменения. Посмотри их, перенеси нужные исправления в нашу копию, подними версии и закрой issue.
 
-Скрипт берёт свежую версию и записывает её номер в `third_party/aidoku-community/REVISION`.
+### Номера версий
 
-Если официальный репозиторий недоступен, синхронизация пропускается, а сборка продолжается со старой копией.
-
-GitHub Actions запускают его сами каждый день в 03:17 UTC. Если в MangaLib или Remanga есть изменения, бот `github-actions` делает коммит «Sync sources from Aidoku Community», и обновление уходит пользователям.
-
-### Наш Senkuro и официальный Senkuro
-
-`sources/ru.senkurocom` сделан на основе официального `ru.senkuro` и изменён, поэтому его нельзя обновлять копированием. Скрипт синхронизации записывает версию официального источника в `third_party/aidoku-community/ru.senkuro.tree`. Когда она меняется, на GitHub появляется issue «Официальный Senkuro обновился» со ссылкой на изменения. Посмотри их, перенеси исправления в `sources/ru.senkurocom`, подними `version` и закрой issue.
+У всех четырёх источников один номер версии, сейчас 9. При любой правке поднимай `version` в `res/source.json` у всех четырёх сразу.
 
 ### Если репозиторий заблокируют
 
@@ -257,7 +249,7 @@ GitHub Actions запускают его сами каждый день в 03:17
 ### Как выпустить обновление
 
 1. Измени код.
-2. Увеличь `version` в `res/source.json` источника. Без этого Aidoku не предложит обновление.
+2. Увеличь `version` в `res/source.json` у всех четырёх источников на одно и то же число. Без этого Aidoku не предложит обновление.
 3. Отправь изменения в `main`.
 
 ### Локальная сборка
