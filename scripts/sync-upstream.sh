@@ -28,6 +28,13 @@ for p in "${paths[@]}"; do
   cp -R "$tmp/upstream/$p" "$p"
 done
 
+# The only change to the copies: " (Hronix)" after the source name in Aidoku,
+# so they are not confused with the official Aidoku Community sources.
+for s in "${SOURCES[@]}"; do
+  sed -i '0,/^\t\t"name": "\(.*\)",$/s//\t\t"name": "\1 (Hronix)",/' "sources/$s/res/source.json"
+  grep -q '(Hronix)",$' "sources/$s/res/source.json" || { echo "could not rename $s" >&2; exit 1; }
+done
+
 mkdir -p third_party/aidoku-community
 cp "$tmp/upstream/LICENSE-MIT" "$tmp/upstream/LICENSE-APACHE" third_party/aidoku-community/
 # Record the upstream revision only when the copied code changed,

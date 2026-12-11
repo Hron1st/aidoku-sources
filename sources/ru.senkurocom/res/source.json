@@ -1,12 +1,12 @@
 {
 	"info": {
 		"id": "ru.senkurocom",
-		"name": "Senkuro (.com)",
+		"name": "Senkuro .com (Hronix)",
 		"altNames": [
 			"Senkuro",
 			"Сенкуро"
 		],
-		"version": 6,
+		"version": 7,
 		"urls": [
 			"https://senkuro.com",
 			"https://senkuro.me"

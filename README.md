@@ -1,4 +1,4 @@
-# Источники для Aidoku: COM-X, Senkuro (.com), MangaLib и Remanga
+# Hronix: источники для Aidoku (COM-X, Senkuro .com, MangaLib и Remanga)
 
 Русскоязычные источники для [Aidoku](https://aidoku.app) на iPhone и iPad. Ставятся без Mac и компьютера, прямо с телефона.
 
@@ -8,6 +8,8 @@
 | **Senkuro (.com)** | [senkuro.com](https://senkuro.com), [senkuro.me](https://senkuro.me) | Манга и манхва. Каталог, поиск, вход, раздел «Мои закладки» |
 | **MangaLib** | [mangalib.me](https://mangalib.me) и любой другой домен | Манга, манхва, маньхуа. Каталог, фильтры, вход через SocialLib |
 | **Remanga** | [remanga.org](https://remanga.org) | Манга, манхва, маньхуа. Каталог, поиск, вход в аккаунт |
+
+В Aidoku источники подписаны «(Hronix)», например «COM-X (Hronix)». Так их не спутать с официальными источниками Aidoku Community.
 
 Нужен Aidoku 0.9.0 или новее.
 
@@ -226,7 +228,7 @@ site/index.html               страница установки на GitHub Pa
 
 ### MangaLib, Remanga и обновления из Aidoku Community
 
-`sources/ru.mangalib`, `sources/ru.remanga` и `templates/libgroup` скопированы из Aidoku Community без изменений. Не правь их здесь: при следующем обновлении правки сотрутся. Обновить копию:
+`sources/ru.mangalib`, `sources/ru.remanga` и `templates/libgroup` скопированы из Aidoku Community. Единственная правка: к названию источника добавлено « (Hronix)», её делает скрипт синхронизации. Не правь эти папки здесь: при следующем обновлении правки сотрутся. Обновить копию:
 
 ```sh
 scripts/sync-upstream.sh

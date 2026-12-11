@@ -1,13 +1,13 @@
 {
 	"info": {
 		"id": "ru.comx",
-		"name": "COM-X",
+		"name": "COM-X (Hronix)",
 		"altNames": [
 			"Com-X",
 			"ComX",
 			"Комикс"
 		],
-		"version": 3,
+		"version": 4,
 		"urls": [
 			"https://com-x.life",
 			"https://ru.com-x.life"
