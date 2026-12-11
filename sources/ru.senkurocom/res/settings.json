@@ -1,0 +1,56 @@
+[
+	{
+		"type": "group",
+		"title": "Сайт",
+		"items": [
+			{
+				"type": "select",
+				"key": "domain",
+				"title": "Домен",
+				"values": [
+					"https://senkuro.com",
+					"https://senkuro.me"
+				],
+				"titles": [
+					"senkuro.com (Украина, Европа)",
+					"senkuro.me (Россия)"
+				],
+				"default": "https://senkuro.com",
+				"refreshes": [
+					"content",
+					"listings"
+				]
+			}
+		],
+		"footer": "Если сайт не открывается, выбери другой домен."
+	},
+	{
+		"type": "group",
+		"title": "Вход",
+		"items": [
+			{
+				"type": "login",
+				"key": "senkuro_login",
+				"method": "web",
+				"title": "Войти через senkuro.com",
+				"logoutTitle": "Сбросить вход senkuro.com",
+				"url": "https://senkuro.com/",
+				"refreshes": [
+					"content"
+				]
+			},
+			{
+				"type": "login",
+				"key": "senkuro_login_me",
+				"method": "web",
+				"title": "Войти через senkuro.me",
+				"logoutTitle": "Сбросить вход senkuro.me",
+				"url": "https://senkuro.me/",
+				"refreshes": [
+					"content"
+				]
+			}
+		],
+		"footer": "Войди через тот домен, который выбран выше. Вход нужен для защищённых глав."
+	}
+]

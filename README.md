@@ -1,4 +1,11 @@
-# COM-X для Aidoku
+# Источники для Aidoku: COM-X и Senkuro (.com)
+
+В репозитории два источника:
+
+- `ru.comx`: COM-X (com-x.life), описание ниже;
+- `ru.senkurocom`: Senkuro через senkuro.com, описание в `sources/ru.senkurocom/README.md`.
+
+## COM-X
 
 Источник сайта [COM-X](https://com-x.life) для Aidoku на iOS. ID источника `ru.comx`, язык русский.
 

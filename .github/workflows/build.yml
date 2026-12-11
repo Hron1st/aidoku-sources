@@ -63,7 +63,7 @@ jobs:
           done
 
       - name: Build source list
-        run: aidoku build sources/*/package.aix --name "COM-X for Aidoku"
+        run: aidoku build sources/*/package.aix --name "COM-X и Senkuro для Aidoku"
 
       - name: Upload packages
         uses: actions/upload-artifact@v4
