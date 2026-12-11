@@ -6,7 +6,7 @@
 			"Senkuro",
 			"Сенкуро"
 		],
-		"version": 4,
+		"version": 5,
 		"urls": [
 			"https://senkuro.com",
 			"https://senkuro.me"
@@ -35,9 +35,20 @@
 			"name": "Рекомендации"
 		},
 		{
-			"id": "api-debug",
-			"name": "Диагностика API (временно)",
-			"kind": 1
+			"id": "bookmarks-watching",
+			"name": "Мои закладки: читаю"
+		},
+		{
+			"id": "bookmarks-planning",
+			"name": "Мои закладки: в планах"
+		},
+		{
+			"id": "bookmarks-other",
+			"name": "Мои закладки: остальные"
+		},
+		{
+			"id": "bookmarks-all",
+			"name": "Мои закладки: все"
 		}
 	]
 }

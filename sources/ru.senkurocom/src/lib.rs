@@ -1,6 +1,6 @@
 #![no_std]
 
-mod diag;
+mod bookmarks;
 mod graphql;
 mod helpers;
 mod models;
@@ -56,10 +56,7 @@ fn site_for_auth_key(key: &str) -> Option<&'static str> {
 }
 const USER_AGENT: &str = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1";
 
-struct Senkuro {
-	/// Temporary API diagnostics report, split into parts.
-	diag: core::cell::RefCell<Option<Vec<String>>>,
-}
+struct Senkuro;
 
 impl Senkuro {
 	fn home_manga_page(&self, query: &str, page: i32) -> Result<MangaPageResult> {
@@ -173,9 +170,7 @@ impl Senkuro {
 
 impl Source for Senkuro {
 	fn new() -> Self {
-		Self {
-			diag: core::cell::RefCell::new(None),
-		}
+		Self
 	}
 
 	fn get_search_manga_list(
@@ -213,9 +208,6 @@ impl Source for Senkuro {
 		needs_details: bool,
 		needs_chapters: bool,
 	) -> Result<Manga> {
-		if manga.key.starts_with(diag::KEY_PREFIX) {
-			return Ok(diag::manga(&mut self.diag.borrow_mut(), manga));
-		}
 		let data: MangaData = self.graphql(MANGA_QUERY, SlugVariables { slug: &manga.key })?;
 		let mut remote = data.manga;
 
@@ -264,9 +256,6 @@ impl Source for Senkuro {
 	}
 
 	fn get_page_list(&self, _manga: Manga, chapter: Chapter) -> Result<Vec<Page>> {
-		if chapter.key.starts_with(diag::KEY_PREFIX) {
-			return diag::pages(&mut self.diag.borrow_mut(), &chapter.key);
-		}
 		let data: ReaderData = self.graphql(
 			READER_QUERY,
 			ReaderVariables {
@@ -293,11 +282,7 @@ impl Source for Senkuro {
 impl ListingProvider for Senkuro {
 	fn get_manga_list(&self, listing: Listing, page: i32) -> Result<MangaPageResult> {
 		match listing.id.as_str() {
-			diag::LISTING_ID => {
-				// Rebuild the report each time the listing opens.
-				*self.diag.borrow_mut() = None;
-				Ok(diag::listing(&mut self.diag.borrow_mut()))
-			}
+			id if id.starts_with(bookmarks::LISTING_PREFIX) => self.bookmarks_listing(id, page),
 			"latest-updates" => self.home_manga_page(HOME_LATEST_QUERY, page),
 			"new-titles" => self.home_manga_page(HOME_NEW_QUERY, page),
 			"popular-day" => Ok(MangaPageResult {
