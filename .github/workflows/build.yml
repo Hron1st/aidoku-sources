@@ -31,7 +31,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       # Third-party actions are pinned by commit, the comment shows the version.
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
 
       - name: Sync sources from Aidoku Community
         id: sync
@@ -65,7 +65,7 @@ jobs:
           targets: wasm32-unknown-unknown
 
       - name: Cache cargo
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
         with:
           path: |
             ~/.cargo/registry/index
@@ -76,7 +76,7 @@ jobs:
           restore-keys: ${{ runner.os }}-cargo-${{ env.RUST_TOOLCHAIN }}-
 
       - name: Cache aidoku tools
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
         with:
           path: ~/.local/aidoku-tools
           key: aidoku-tools-${{ runner.os }}-${{ env.RUST_TOOLCHAIN }}-${{ env.AIDOKU_RS_REV }}
@@ -85,6 +85,8 @@ jobs:
         run: |
           root="$HOME/.local/aidoku-tools"
           if [[ ! -x "$root/bin/aidoku" || ! -x "$root/bin/aidoku-test-runner" ]]; then
+            # aidoku-test-runner needs fontconfig to build.
+            sudo apt-get update -q && sudo apt-get install -y -q libfontconfig1-dev
             cargo install --locked --git https://github.com/Aidoku/aidoku-rs --rev "$AIDOKU_RS_REV" \
               --root "$root" aidoku-cli aidoku-test-runner
           fi
@@ -100,7 +102,7 @@ jobs:
         run: cp site/index.html public/index.html
 
       - name: Upload packages
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
           name: packages
           path: public/sources/*.aix
