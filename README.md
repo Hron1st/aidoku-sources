@@ -1,4 +1,4 @@
-# Источники для Aidoku: COM-X, Senkuro (.com) и MangaLib
+# Источники для Aidoku: COM-X, Senkuro (.com), MangaLib и Remanga
 
 Русскоязычные источники для [Aidoku](https://aidoku.app) на iPhone и iPad. Ставятся без Mac и компьютера, прямо с телефона.
 
@@ -7,6 +7,7 @@
 | **COM-X** | [com-x.life](https://com-x.life), зеркало [ru.com-x.life](https://ru.com-x.life) | Комиксы, манга, манхва. Каталог, поиск, фильтры, вход в аккаунт |
 | **Senkuro (.com)** | [senkuro.com](https://senkuro.com), [senkuro.me](https://senkuro.me) | Манга и манхва. Каталог, поиск, вход, раздел «Мои закладки» |
 | **MangaLib** | [mangalib.me](https://mangalib.me) и любой другой домен | Манга, манхва, маньхуа. Каталог, фильтры, вход через SocialLib |
+| **Remanga** | [remanga.org](https://remanga.org) | Манга, манхва, маньхуа. Каталог, поиск, вход в аккаунт |
 
 Нужен Aidoku 0.9.0 или новее.
 
@@ -116,6 +117,23 @@ COM-X проверяет браузер, прежде чем показать с
 
 **Настройки источника** → **«Войти через SocialLib»**. Окно входа открывается на mangalib.me.
 
+## Remanga
+
+Это официальный источник Remanga из [Aidoku Community](https://github.com/Aidoku-Community/sources) без изменений. ID тот же (`ru.remanga`), библиотека и прогресс сохраняются.
+
+### Вход
+
+**Настройки источника** → **«Войти»**. Окно входа открывается на remanga.org. Вход нужен для глав, которые сайт показывает только после авторизации.
+
+Если вход через окно не срабатывает, в настройках есть поле **«Токен»**: туда можно вписать токен доступа аккаунта Remanga.
+
+### Другие настройки
+
+- **Цена и дата бесплатной публикации**: показывать у закрытых платных глав цену и дату, когда они станут бесплатными.
+- **Английские названия**: показывать названия тайтлов на английском.
+
+Платные главы, которые ты не купил на сайте, показываются закрытыми. Купленные на твоём аккаунте открываются после входа.
+
 ## Если главы отображаются некорректно
 
 Страницы обрезаны, идут не по порядку, листаются боком или между ними большие пробелы? Поставь режим чтения **«Вебтун»**. Многие тайтлы на COM-X и Senkuro (манхва, маньхуа) сделаны длинной вертикальной лентой.
@@ -145,6 +163,7 @@ COM-X проверяет браузер, прежде чем показать с
 | COM-X: страницы глав не грузятся | Смени «Сервер картинок» |
 | MangaLib: каталог или главы не грузятся | Настройки источника → «Домен API» → другой сервер |
 | MangaLib: сайт не открывается | Впиши рабочий адрес в «Веб домен» |
+| Remanga: главы закрыты или просят вход | Настройки источника → «Войти». Платные главы открываются, только если куплены на твоём аккаунте |
 | Senkuro: ошибка HTTP или сайт не грузится | Смени домен. Если стоит VPN, попробуй без него или с другой страной |
 | Senkuro: «Войди в Senkuro...» в закладках | Войди через сайт в настройках источника, затем перезапусти Aidoku |
 | На iOS 16 и ниже COM-X каждый раз проверяет браузер | Так и должно быть: старые iOS не сохраняют данные скрытого окна. Проверка занимает несколько секунд |
@@ -170,6 +189,7 @@ sources/
     src/parser.rs     разбор HTML и window.__DATA__
     res/              source.json, filters.json, settings.json, icon.png
   ru.mangalib/        MangaLib, копия из Aidoku Community
+  ru.remanga/         Remanga, копия из Aidoku Community
   ru.senkurocom/      Senkuro (.com)
     src/lib.rs        функции Source, домен, вход
     src/graphql.rs    запросы GraphQL
@@ -192,9 +212,9 @@ site/index.html               страница установки на GitHub Pa
 
 Готовые `.aix` можно скачать в разделе Actions → последний запуск → Artifacts.
 
-### MangaLib и обновления из Aidoku Community
+### MangaLib, Remanga и обновления из Aidoku Community
 
-`sources/ru.mangalib` и `templates/libgroup` скопированы из Aidoku Community без изменений. Не правь их здесь: при следующем обновлении правки сотрутся. Обновить копию:
+`sources/ru.mangalib`, `sources/ru.remanga` и `templates/libgroup` скопированы из Aidoku Community без изменений. Не правь их здесь: при следующем обновлении правки сотрутся. Обновить копию:
 
 ```sh
 scripts/sync-upstream.sh
@@ -202,7 +222,7 @@ scripts/sync-upstream.sh
 
 Скрипт берёт свежую версию и записывает её номер в `third_party/aidoku-community/REVISION`.
 
-GitHub Actions запускают его сами каждый день в 03:17 UTC. Если в MangaLib есть изменения, бот `github-actions` делает коммит «Sync sources from Aidoku Community», и обновление уходит пользователям.
+GitHub Actions запускают его сами каждый день в 03:17 UTC. Если в MangaLib или Remanga есть изменения, бот `github-actions` делает коммит «Sync sources from Aidoku Community», и обновление уходит пользователям.
 
 ### Как выпустить обновление
 
@@ -231,7 +251,7 @@ cargo test --target wasm32-unknown-unknown
 ## Благодарности
 
 - [Aidoku](https://github.com/Aidoku/Aidoku) и [aidoku-rs](https://github.com/Aidoku/aidoku-rs): приложение и API для источников.
-- [Aidoku Community Sources](https://github.com/Aidoku-Community/sources): источник MangaLib и основа источника Senkuro. Код распространяется по лицензиям MIT и Apache 2.0, их тексты лежат в `third_party/aidoku-community`.
+- [Aidoku Community Sources](https://github.com/Aidoku-Community/sources): источники MangaLib и Remanga, основа источника Senkuro. Код распространяется по лицензиям MIT и Apache 2.0, их тексты лежат в `third_party/aidoku-community`.
 - [Keiyoushi](https://github.com/keiyoushi/extensions-source): расширение COM-X для Mihon помогло разобраться в устройстве сайта.
 
-Проект не связан с COM-X, Senkuro, MangaLib и Aidoku.
+Проект не связан с COM-X, Senkuro, MangaLib, Remanga и Aidoku.

@@ -4,7 +4,7 @@
 set -euo pipefail
 
 UPSTREAM="https://github.com/Aidoku-Community/sources"
-SOURCES=(ru.mangalib)
+SOURCES=(ru.mangalib ru.remanga)
 TEMPLATES=(libgroup)
 
 tmp="$(mktemp -d)"
