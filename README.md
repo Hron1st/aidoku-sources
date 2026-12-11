@@ -157,7 +157,7 @@ COM-X проверяет браузер, прежде чем показать с
 |---|---|
 | Глава отображается некорректно: страницы обрезаны, листаются боком, большие пробелы | Режим чтения «Вебтун»: Настройки → Читалка → Режим чтения. Подробнее в разделе выше |
 | Aidoku не принимает ссылку на список | Проверь, что ссылка заканчивается на `index.min.json` |
-| COM-X: «не пропустил проверку браузера» | Настройки источника → «Пройти проверку» для выбранного адреса |
+| COM-X: «не пропустил проверку браузера» | Настройки источника → «Пройти проверку» для выбранного адреса. После неудачной проверки источник минуту сразу показывает эту ошибку и не ждёт, потом пробует снова |
 | COM-X: «доступ запрещён (403)» или «нужен вход» | Войди в аккаунт в настройках источника |
 | COM-X: сайт не открывается совсем | Выбери зеркало `https://ru.com-x.life` в пункте «Базовый URL» |
 | COM-X: страницы глав не грузятся | Смени «Сервер картинок» |
@@ -198,7 +198,9 @@ sources/
 .github/workflows/build.yml   сборка и публикация
 templates/libgroup/           общий код Lib-сайтов, копия из Aidoku Community
 scripts/sync-upstream.sh      обновление копий из Aidoku Community
-third_party/aidoku-community/ лицензии и версия скопированного кода
+scripts/package-sources.sh    тесты, сборка и проверка источников
+scripts/notify.sh             issue на GitHub при проблемах
+third_party/aidoku-community/ лицензии, версия скопированного кода, версия официального Senkuro
 site/index.html               страница установки на GitHub Pages
 ```
 
@@ -206,11 +208,21 @@ site/index.html               страница установки на GitHub Pa
 
 При каждом изменении в ветке `main` GitHub Actions:
 
-1. ставит Rust с целью `wasm32-unknown-unknown` и `aidoku-cli`;
-2. собирает каждый источник (`aidoku package`) и проверяет его (`aidoku verify`);
+1. ставит Rust, `aidoku-cli` и `aidoku-test-runner` закреплённых версий;
+2. для каждого источника запускает тесты, собирает его (`aidoku package`) и проверяет (`aidoku verify`);
 3. создаёт список источников (`aidoku build`) и публикует его в ветку `gh-pages`.
 
-Готовые `.aix` можно скачать в разделе Actions → последний запуск → Artifacts.
+Если один источник не собрался или не прошёл тесты, остальные всё равно обновляются. Для сломанного источника в список попадает его прошлая рабочая версия с `gh-pages`, а на GitHub появляется issue «Источник … не собрался» со ссылкой на лог. В pull request любая ошибка останавливает сборку.
+
+Готовые `.aix` есть на [странице установки](https://hron1st.github.io/aidoku-sources/) (ссылка «Скачать .aix» у каждого источника) и в разделе Actions → последний запуск → Artifacts.
+
+### Закреплённые версии
+
+Версии Rust и aidoku-rs записаны в начале `.github/workflows/build.yml` (`RUST_TOOLCHAIN`, `AIDOKU_RS_REV`). Сторонние actions закреплены по хешу коммита. Так сборка не сломается от чужих обновлений. Чтобы обновить инструменты, поменяй значения, отправь изменения и убедись, что сборка прошла.
+
+### Ежедневный запуск
+
+Каждый день в 03:17 UTC сборка запускается сама. GitHub выключает такие запуски через 60 дней без коммитов, поэтому последний шаг сборки заново включает расписание через API. Если расписание всё же выключилось, включи его: Actions → Build sources → Enable workflow.
 
 ### MangaLib, Remanga и обновления из Aidoku Community
 
@@ -226,6 +238,20 @@ scripts/sync-upstream.sh
 
 GitHub Actions запускают его сами каждый день в 03:17 UTC. Если в MangaLib или Remanga есть изменения, бот `github-actions` делает коммит «Sync sources from Aidoku Community», и обновление уходит пользователям.
 
+### Senkuro (.com) и официальный Senkuro
+
+`sources/ru.senkurocom` сделан на основе официального `ru.senkuro` и изменён, поэтому его нельзя обновлять копированием. Скрипт синхронизации записывает версию официального источника в `third_party/aidoku-community/ru.senkuro.tree`. Когда она меняется, на GitHub появляется issue «Официальный Senkuro обновился» со ссылкой на изменения. Посмотри их, перенеси исправления в `sources/ru.senkurocom`, подними `version` и закрой issue.
+
+### Если репозиторий заблокируют
+
+Сайты могут пожаловаться в GitHub, и репозиторий могут закрыть. Установленные источники останутся в Aidoku, но обновлений и списка не будет. Держи у себя архив кода: Code → Download ZIP или [прямая ссылка](https://github.com/Hron1st/aidoku-sources/archive/refs/heads/main.zip). Чтобы восстановить список:
+
+1. Создай новый публичный репозиторий и загрузи в него файлы из архива.
+2. Settings → Actions → General → Workflow permissions → Read and write permissions.
+3. Actions → Build sources → Run workflow.
+4. Settings → Pages → Branch `gh-pages`.
+5. Замени в `README.md` и `site/index.html` старый адрес на новый и раздай людям новую ссылку на список.
+
 ### Как выпустить обновление
 
 1. Измени код.
@@ -236,7 +262,7 @@ GitHub Actions запускают его сами каждый день в 03:17
 
 ```sh
 rustup target add wasm32-unknown-unknown
-cargo install --git https://github.com/Aidoku/aidoku-rs aidoku-cli
+cargo install --locked --git https://github.com/Aidoku/aidoku-rs --rev <AIDOKU_RS_REV из build.yml> aidoku-cli aidoku-test-runner
 cd sources/ru.comx
 aidoku package
 aidoku verify package.aix
@@ -245,7 +271,6 @@ aidoku verify package.aix
 Тесты запускает `aidoku-test-runner`:
 
 ```sh
-cargo install --git https://github.com/Aidoku/aidoku-rs aidoku-test-runner
 cd sources/ru.comx
 cargo test --target wasm32-unknown-unknown
 ```

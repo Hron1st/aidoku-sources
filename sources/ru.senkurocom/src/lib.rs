@@ -9,7 +9,7 @@ use aidoku::{
 	Chapter, DeepLinkHandler, DeepLinkResult, FilterValue, Home, HomeLayout, Listing,
 	ListingProvider, Manga, MangaPageResult, Page, PageContent, Result, Source, WebLoginHandler,
 	alloc::{String, Vec},
-	imports::{net::Request, std::send_partial_result},
+	imports::std::send_partial_result,
 	prelude::*,
 };
 
@@ -34,8 +34,11 @@ pub(crate) fn base_url() -> String {
 
 /// GraphQL endpoint on the api. subdomain of the chosen site.
 pub(crate) fn api_url() -> String {
-	let base = base_url();
-	let host = base.trim_start_matches("https://");
+	api_url_for(&base_url())
+}
+
+pub(crate) fn api_url_for(site: &str) -> String {
+	let host = site.trim_start_matches("https://");
 	format!("https://api.{host}/graphql")
 }
 /// Login setting key for senkuro.com. senkuro.me uses its own key: cookies differ per domain.
@@ -362,6 +365,21 @@ impl DeepLinkHandler for Senkuro {
 	}
 }
 
+#[derive(serde::Deserialize)]
+struct LoginViewer {
+	viewer: Option<LoginViewerRoot>,
+}
+
+#[derive(serde::Deserialize)]
+struct LoginViewerRoot {
+	user: Option<LoginUser>,
+}
+
+#[derive(serde::Deserialize)]
+struct LoginUser {
+	id: String,
+}
+
 impl WebLoginHandler for Senkuro {
 	fn handle_web_login(
 		&self,
@@ -385,29 +403,14 @@ impl WebLoginHandler for Senkuro {
 			cookie_header.push_str(value);
 		}
 
-		let response = Request::get(format!(
-			"{site}/manga/i-took-it-instead-of-my-husband/chapters"
-		))?
-		.header("User-Agent", USER_AGENT)
-		.header(
-			"Accept",
-			"text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-		)
-		.header("Referer", &format!("{site}/"))
-		.header("Cookie", &cookie_header)
-		.send()?;
-
-		if response.status_code() >= 400 {
-			return Ok(false);
-		}
-
-		let body = response
-			.get_html()?
-			.select_first("body")
-			.and_then(|element| element.text())
-			.unwrap_or_default();
-
-		Ok(body.contains("18+") && !body.contains("Авторизуйтесь для чтения"))
+		// The login is valid when the API knows the current user.
+		let data: Result<LoginViewer> =
+			graphql::graphql_request(site, &cookie_header, "query Viewer { viewer { user { id } } }", ());
+		Ok(data
+			.ok()
+			.and_then(|data| data.viewer)
+			.and_then(|viewer| viewer.user)
+			.is_some_and(|user| !user.id.is_empty()))
 	}
 }
 

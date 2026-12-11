@@ -142,6 +142,12 @@
     <p style="margin:0"><strong>Для одного тайтла:</strong> открой главу, коснись экрана, нажми значок настроек читалки → Режим чтения → Вебтун.</p>
   </div>
 
+  <h2>Резервная копия</h2>
+  <div class="card">
+    <p>Если репозиторий на GitHub заблокируют, эта страница и список источников перестанут работать. Установленные источники останутся в Aidoku, но обновляться не будут.</p>
+    <p style="margin:0">Владельцу проекта: сохрани <a href="https://github.com/Hron1st/aidoku-sources/archive/refs/heads/main.zip">архив с кодом</a>. Из него список восстанавливается в новом репозитории, как описано в инструкции.</p>
+  </div>
+
   <p class="muted">Подробная инструкция и решение проблем: <a href="https://github.com/Hron1st/aidoku-sources#readme">github.com/Hron1st/aidoku-sources</a>. Пароль вводится только на сайте и хранится только на твоём устройстве. Проект не связан с COM-X, Senkuro, MangaLib, Remanga и Aidoku.</p>
 </main>
 <script>
@@ -166,6 +172,14 @@
         meta.textContent = (s.baseURL || "").replace("https://", "") + " · версия " + s.version;
         text.appendChild(name);
         text.appendChild(meta);
+        if (s.downloadURL) {
+          var file = document.createElement("a");
+          file.className = "meta";
+          file.href = s.downloadURL;
+          file.download = "";
+          file.textContent = "Скачать .aix";
+          text.appendChild(file);
+        }
         card.appendChild(img);
         card.appendChild(text);
         box.appendChild(card);

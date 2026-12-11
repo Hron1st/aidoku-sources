@@ -15,19 +15,40 @@ concurrency:
 
 permissions:
   contents: write
+  # Issues about failed builds and upstream Senkuro changes.
+  issues: write
+  # Keeps the daily schedule enabled (see the last step).
+  actions: write
+
+env:
+  # Pinned tools. Update them by hand and check that the build still passes.
+  RUST_TOOLCHAIN: "1.97.0"
+  AIDOKU_RS_REV: ae6485e3c14ecd1fd5497d170eae884c68d04a87
+  GH_TOKEN: ${{ github.token }}
 
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      # Third-party actions are pinned by commit, the comment shows the version.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Sync sources from Aidoku Community
+        id: sync
         if: github.event_name != 'pull_request'
         # If upstream is unavailable, keep building with the copies already in this repository.
         continue-on-error: true
         run: |
+          had_tree=false
+          [[ -f third_party/aidoku-community/ru.senkuro.tree ]] && had_tree=true
           scripts/sync-upstream.sh
+          if $had_tree && ! git diff --quiet -- third_party/aidoku-community/ru.senkuro.tree; then
+            scripts/notify.sh "Официальный Senkuro обновился" "В Aidoku Community изменили источник ru.senkuro. Наш Senkuro (.com) сделан на его основе и сам эти правки не получает.
+
+          Что изменилось: https://github.com/Aidoku-Community/sources/commits/main/sources/ru.senkuro
+
+          Если там исправление ошибки, перенеси его в sources/ru.senkurocom и подними version в res/source.json. Потом закрой этот issue." || true
+          fi
           if [[ -n "$(git status --porcelain)" ]]; then
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -38,48 +59,39 @@ jobs:
             echo "Already up to date"
           fi
 
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
         with:
+          toolchain: ${{ env.RUST_TOOLCHAIN }}
           targets: wasm32-unknown-unknown
 
       - name: Cache cargo
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: |
             ~/.cargo/registry/index
             ~/.cargo/registry/cache
             ~/.cargo/git/db
             sources/**/target/
-          key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
-          restore-keys: ${{ runner.os }}-cargo-
+          key: ${{ runner.os }}-cargo-${{ env.RUST_TOOLCHAIN }}-${{ hashFiles('**/Cargo.lock') }}
+          restore-keys: ${{ runner.os }}-cargo-${{ env.RUST_TOOLCHAIN }}-
 
-      - name: Resolve aidoku-cli revision
-        id: cli
-        run: echo "rev=$(git ls-remote https://github.com/Aidoku/aidoku-rs.git HEAD | cut -f1)" >> "$GITHUB_OUTPUT"
-
-      - name: Cache aidoku-cli
-        uses: actions/cache@v4
+      - name: Cache aidoku tools
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
-          path: ~/.local/aidoku-cli
-          key: aidoku-cli-${{ runner.os }}-${{ steps.cli.outputs.rev }}
+          path: ~/.local/aidoku-tools
+          key: aidoku-tools-${{ runner.os }}-${{ env.RUST_TOOLCHAIN }}-${{ env.AIDOKU_RS_REV }}
 
-      - name: Install aidoku-cli
+      - name: Install aidoku-cli and aidoku-test-runner
         run: |
-          if [[ ! -x "$HOME/.local/aidoku-cli/bin/aidoku" ]]; then
-            cargo install --git https://github.com/Aidoku/aidoku-rs --rev "${{ steps.cli.outputs.rev }}" \
-              --root "$HOME/.local/aidoku-cli" aidoku-cli
+          root="$HOME/.local/aidoku-tools"
+          if [[ ! -x "$root/bin/aidoku" || ! -x "$root/bin/aidoku-test-runner" ]]; then
+            cargo install --locked --git https://github.com/Aidoku/aidoku-rs --rev "$AIDOKU_RS_REV" \
+              --root "$root" aidoku-cli aidoku-test-runner
           fi
-          echo "$HOME/.local/aidoku-cli/bin" >> "$GITHUB_PATH"
+          echo "$root/bin" >> "$GITHUB_PATH"
 
-      - name: Package and verify sources
-        run: |
-          set -euo pipefail
-          for source in sources/*; do
-            [[ -f "$source/Cargo.toml" ]] || continue
-            echo "::group::$source"
-            (cd "$source" && aidoku package && aidoku verify package.aix)
-            echo "::endgroup::"
-          done
+      - name: Test, package and verify sources
+        run: scripts/package-sources.sh
 
       - name: Build source list
         run: aidoku build sources/*/package.aix --name "COM-X, Senkuro, MangaLib и Remanga для Aidoku"
@@ -88,15 +100,22 @@ jobs:
         run: cp site/index.html public/index.html
 
       - name: Upload packages
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: packages
           path: public/sources/*.aix
 
       - name: Deploy to GitHub Pages
         if: github.ref == 'refs/heads/main'
-        uses: JamesIves/github-pages-deploy-action@v4
+        uses: JamesIves/github-pages-deploy-action@fa24774553152dd7873cd16ebd8d959b010c5445 # v4.9.0
         with:
           branch: gh-pages
           folder: public
           single-commit: true
+
+      # GitHub turns off scheduled workflows after 60 days without commits.
+      # Enabling the workflow again through the API resets that counter.
+      - name: Keep the daily schedule enabled
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        continue-on-error: true
+        run: gh api --method PUT "repos/${{ github.repository }}/actions/workflows/build.yml/enable"

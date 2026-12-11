@@ -6,7 +6,7 @@ use aidoku::{
 };
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 
-use crate::{Senkuro, USER_AGENT, api_url, auth_key, base_url};
+use crate::{Senkuro, USER_AGENT, api_url_for, auth_key, base_url};
 
 #[derive(Serialize)]
 pub(crate) struct GraphqlEnvelope<'a, V: Serialize> {
@@ -181,32 +181,40 @@ impl Senkuro {
 		T: DeserializeOwned,
 		V: Serialize,
 	{
-		let body = serde_json::to_string(&GraphqlEnvelope { query, variables })
-			.map_err(|_| error!("Senkuro: не удалось собрать GraphQL-запрос"))?;
-
-		let cookie = self.cookies();
-		let mut request = Request::post(api_url())?
-			.header("Content-Type", "application/json")
-			.header("Accept", "application/json")
-			.header("Origin", &base_url())
-			.header("Referer", &format!("{}/", base_url()))
-			.header("User-Agent", USER_AGENT);
-		if !cookie.is_empty() {
-			request = request.header("Cookie", &cookie);
-		}
-
-		let response = request.body(body).send()?;
-		if response.status_code() >= 400 {
-			return Err(error!("Senkuro API: HTTP ошибка"));
-		}
-
-		let envelope = response.get_json_owned::<GraphqlResponse<T>>()?;
-		if let Some(error) = envelope.errors.and_then(|mut errors| errors.pop()) {
-			bail!("Senkuro API: {}", error.message);
-		}
-
-		envelope
-			.data
-			.ok_or_else(|| error!("Senkuro API: пустой ответ"))
+		graphql_request(&base_url(), &self.cookies(), query, variables)
 	}
+}
+
+/// Sends a GraphQL query to the api. subdomain of `site` with the given cookies.
+pub(crate) fn graphql_request<T, V>(site: &str, cookie: &str, query: &str, variables: V) -> Result<T>
+where
+	T: DeserializeOwned,
+	V: Serialize,
+{
+	let body = serde_json::to_string(&GraphqlEnvelope { query, variables })
+		.map_err(|_| error!("Senkuro: не удалось собрать GraphQL-запрос"))?;
+
+	let mut request = Request::post(api_url_for(site))?
+		.header("Content-Type", "application/json")
+		.header("Accept", "application/json")
+		.header("Origin", site)
+		.header("Referer", &format!("{site}/"))
+		.header("User-Agent", USER_AGENT);
+	if !cookie.is_empty() {
+		request = request.header("Cookie", cookie);
+	}
+
+	let response = request.body(body).send()?;
+	if response.status_code() >= 400 {
+		return Err(error!("Senkuro API: HTTP ошибка"));
+	}
+
+	let envelope = response.get_json_owned::<GraphqlResponse<T>>()?;
+	if let Some(error) = envelope.errors.and_then(|mut errors| errors.pop()) {
+		bail!("Senkuro API: {}", error.message);
+	}
+
+	envelope
+		.data
+		.ok_or_else(|| error!("Senkuro API: пустой ответ"))
 }

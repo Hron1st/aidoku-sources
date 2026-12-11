@@ -6,6 +6,9 @@ set -euo pipefail
 UPSTREAM="https://github.com/Aidoku-Community/sources"
 SOURCES=(ru.mangalib ru.remanga)
 TEMPLATES=(libgroup)
+# Our Senkuro (.com) is a modified fork of this upstream source. It is not copied:
+# the script only records its version, and the workflow opens an issue when it changes.
+WATCHED=(ru.senkuro)
 
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
@@ -36,3 +39,12 @@ if [[ ! -f third_party/aidoku-community/REVISION ]] || \
 else
   echo "No changes in ${paths[*]} (upstream @ $revision)"
 fi
+
+for w in "${WATCHED[@]}"; do
+  tree="$(git -C "$tmp/upstream" rev-parse "HEAD:sources/$w")"
+  file="third_party/aidoku-community/$w.tree"
+  if [[ "$(cat "$file" 2>/dev/null)" != "$tree" ]]; then
+    echo "$tree" > "$file"
+    echo "Upstream $w changed: $tree"
+  fi
+done

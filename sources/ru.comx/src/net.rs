@@ -23,12 +23,15 @@ use core::cell::RefCell;
 
 pub const TRUST_COOKIE: &str = "__guard_trust";
 const SOLVE_TIMEOUT_SECONDS: i64 = 30;
+/// After a failed check, fail at once for this long instead of waiting again.
+const FAILED_PAUSE_SECONDS: i64 = 60;
 const CHECK_FAILED: &str = "COM-X не пропустил проверку браузера. Открой настройки источника и нажми «Пройти проверку COM-X» для выбранного адреса.";
 
 pub struct Client {
 	web_view: RefCell<Option<WebView>>,
 	user_agent: RefCell<Option<String>>,
 	last_solve: RefCell<i64>,
+	last_failure: RefCell<i64>,
 }
 
 impl Client {
@@ -37,6 +40,7 @@ impl Client {
 			web_view: RefCell::new(None),
 			user_agent: RefCell::new(None),
 			last_solve: RefCell::new(0),
+			last_failure: RefCell::new(0),
 		}
 	}
 
@@ -128,6 +132,10 @@ impl Client {
 		if now - *self.last_solve.borrow() < 5 && self.has_trust_cookie() {
 			return Ok(());
 		}
+		// The check failed a moment ago: do not make every request wait 30 seconds again.
+		if now - *self.last_failure.borrow() < FAILED_PAUSE_SECONDS {
+			bail!("{CHECK_FAILED}");
+		}
 
 		self.with_web_view(|wv| -> Result<()> {
 			if let Ok(cookies) = wv.get_cookies() {
@@ -144,9 +152,11 @@ impl Client {
 			sleep(1);
 			if self.has_trust_cookie() {
 				*self.last_solve.borrow_mut() = current_date();
+				*self.last_failure.borrow_mut() = 0;
 				return Ok(());
 			}
 		}
+		*self.last_failure.borrow_mut() = current_date();
 		bail!("{CHECK_FAILED}")
 	}
 
@@ -163,6 +173,7 @@ impl Client {
 			self.solve(solve_url)?;
 			let retry = self.decorate(build()?).send()?;
 			if Self::is_challenge(&retry) {
+				*self.last_failure.borrow_mut() = current_date();
 				bail!("{CHECK_FAILED}");
 			}
 			retry
