@@ -165,9 +165,10 @@ impl DynamicSettings for Remanga {
 				None => format!("Вход выполнен: {name}"),
 			}
 		} else {
-			auth_hint().unwrap_or_else(|| {
-				"Вход не выполнен. Нажми «Войти через remanga.org», войди на сайте и закрой окно.".into()
-			})
+			auth_hint()
+				.unwrap_or_else(|| {
+					"Вход не выполнен. Нажми «Войти через remanga.org», войди на сайте и закрой окно.".into()
+				})
 		};
 
 		Ok(vec![

@@ -17,7 +17,10 @@ const BALANCE_KEY: &str = "remanga.balance";
 
 /// Cookie names from Remanga `Re` enum / BFF credentials.
 /// JS sets `token`; BFF may also set httpOnly `serverTokenV2`.
+/// Since late 2026 the site stores them as `auth:token` / `auth:server-token`.
 const TOKEN_COOKIE_NAMES: &[&str] = &[
+	"auth:token",
+	"auth:server-token",
 	"token",
 	"serverTokenV2",
 	"serverToken",
@@ -197,16 +200,75 @@ fn validate_token(token: &str) -> Result<Option<Option<String>>> {
 	Ok(Some(content.username))
 }
 
-fn try_adopt_token(token: &str) -> Result<bool> {
-	let Some(token) = normalize_token_value(token) else {
-		return Ok(false);
+fn try_adopt_token(raw: &str) -> Result<bool> {
+	for token in token_candidates(raw) {
+		if let Some(username) = validate_token(&token)? {
+			store_session(&token, username.as_deref());
+			let _ = refresh_account_info();
+			return Ok(true);
+		}
+	}
+	Ok(false)
+}
+
+/// Possible tokens inside a cookie value: as is, URL-decoded, without quotes,
+/// or a field of a JSON object. Each one is checked with the API afterwards.
+fn token_candidates(raw: &str) -> Vec<String> {
+	let mut out: Vec<String> = Vec::new();
+	let mut push = |value: &str| {
+		if let Some(token) = normalize_token_value(value)
+			&& looks_like_token(&token)
+			&& !out.contains(&token)
+		{
+			out.push(token);
+		}
 	};
-	let Some(username) = validate_token(&token)? else {
-		return Ok(false);
-	};
-	store_session(&token, username.as_deref());
-	let _ = refresh_account_info();
-	Ok(true)
+	let decoded = percent_decode(raw);
+	for value in [raw, decoded.as_str()] {
+		let value = value.trim();
+		push(value);
+		let unquoted = value.trim_matches('"');
+		push(unquoted);
+		if unquoted.starts_with('{')
+			&& let Ok(json) = serde_json::from_str::<serde_json::Value>(unquoted)
+		{
+			for key in ["access_token", "accessToken", "token", "value"] {
+				if let Some(text) = json.get(key).and_then(|v| v.as_str()) {
+					push(text);
+				}
+			}
+		}
+	}
+	out
+}
+
+/// Decodes %XX sequences of a cookie value.
+fn percent_decode(value: &str) -> String {
+	let bytes = value.as_bytes();
+	let mut out = Vec::with_capacity(bytes.len());
+	let mut i = 0;
+	while i < bytes.len() {
+		if bytes[i] == b'%'
+			&& i + 2 < bytes.len()
+			&& let (Some(h), Some(l)) = (hex(bytes[i + 1]), hex(bytes[i + 2]))
+		{
+			out.push(h * 16 + l);
+			i += 3;
+			continue;
+		}
+		out.push(bytes[i]);
+		i += 1;
+	}
+	String::from_utf8(out).unwrap_or_else(|_| value.into())
+}
+
+fn hex(byte: u8) -> Option<u8> {
+	match byte {
+		b'0'..=b'9' => Some(byte - b'0'),
+		b'a'..=b'f' => Some(byte - b'a' + 10),
+		b'A'..=b'F' => Some(byte - b'A' + 10),
+		_ => None,
+	}
 }
 
 /// Adopts a Bearer token from WebView cookies (`token` / `serverTokenV2`).
@@ -313,4 +375,22 @@ pub fn refresh_account_info() -> Result<()> {
 	}
 
 	Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+	use aidoku_test::aidoku_test;
+
+	const T: &str = "abcdefghijklmnopqrstuvwxyz012345";
+
+	#[aidoku_test]
+	fn token_formats() {
+		assert_eq!(token_candidates(T), [T]);
+		assert!(token_candidates(&format!("%22{T}%22")).contains(&T.into()));
+		assert!(token_candidates(&format!("\"{T}\"")).contains(&T.into()));
+		let json = format!("%7B%22access_token%22%3A%22{T}%22%7D");
+		assert!(token_candidates(&json).contains(&T.into()));
+		assert!(token_candidates("short").is_empty());
+	}
 }

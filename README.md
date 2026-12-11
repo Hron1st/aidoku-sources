@@ -157,13 +157,13 @@ COM-X проверяет браузер, прежде чем показать с
 
 Если обычный вход не помогает, вставь токен в поле **«Токен»**. Токен даёт полный доступ к аккаунту: никому его не отправляй.
 
-**С компьютера.** Открой remanga.org в Chrome и войди. Нажми F12 → вкладка Application → Cookies → https://remanga.org. Скопируй значение строки `token`.
+**С компьютера.** Открой remanga.org в Chrome и войди. Нажми F12 → вкладка Application → Cookies → https://remanga.org. Скопируй значение строки `auth:token` (на старой версии сайта `token`).
 
 **С iPhone через Safari.**
 
 1. Добавь любую страницу в закладки Safari.
 2. Отредактируй закладку и замени адрес на строку:
-   `javascript:prompt('token',(document.cookie.match(/(?:^|; )token=([^;]+)/)||[])[1])`
+   `javascript:prompt('token',decodeURIComponent((document.cookie.match(/(?:^|; )(?:auth:)?token=([^;]+)/)||[])[1]||''))`
 3. Открой remanga.org в Safari и войди.
 4. На этой странице открой созданную закладку. Появится окно с токеном, скопируй его.
 
