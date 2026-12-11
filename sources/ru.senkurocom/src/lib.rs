@@ -11,7 +11,10 @@ use aidoku::{
 	HomeLayout, Listing, ListingProvider, Manga, MangaPageResult, Page, PageContent, Result,
 	Source, WebLoginHandler,
 	alloc::{String, Vec},
-	imports::std::send_partial_result,
+	imports::{
+		net::{TimeUnit, set_rate_limit},
+		std::send_partial_result,
+	},
 	prelude::*,
 };
 
@@ -25,6 +28,8 @@ use crate::models::{
 	SearchData,
 };
 
+/// Requests per second to the Senkuro API.
+const RATE_LIMIT_PERMITS: i32 = 5;
 const DEFAULT_BASE_URL: &str = "https://senkuro.com";
 const DOMAINS: [&str; 2] = ["https://senkuro.com", "https://senkuro.me"];
 
@@ -200,6 +205,9 @@ impl Senkuro {
 
 impl Source for Senkuro {
 	fn new() -> Self {
+		// Library refresh sends many requests in a row. Senkuro answers too fast
+		// bursts with errors, and Aidoku then skips the title silently.
+		set_rate_limit(RATE_LIMIT_PERMITS, 1, TimeUnit::Seconds);
 		Self
 	}
 

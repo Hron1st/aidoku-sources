@@ -1,12 +1,22 @@
 use aidoku::{
 	Result,
 	alloc::{String, Vec},
-	imports::{defaults::defaults_get_map, net::Request},
+	imports::{defaults::defaults_get_map, net::Request, std::sleep},
 	prelude::*,
 };
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 
 use crate::{Senkuro, USER_AGENT, api_url_for, auth_key, base_url};
+
+/// Extra attempts after a rate limit answer, a temporary server error or a network failure.
+const MAX_RETRIES: i32 = 2;
+/// Pause before a retry. It grows with each attempt: 2 s, then 4 s.
+const RETRY_DELAY_SECONDS: i32 = 2;
+
+/// 429 Too Many Requests and temporary 5xx answers are worth another try.
+pub(crate) fn is_retryable_status(code: i32) -> bool {
+	matches!(code, 429 | 500 | 502 | 503 | 504)
+}
 
 #[derive(Serialize)]
 pub(crate) struct GraphqlEnvelope<'a, V: Serialize> {
@@ -199,19 +209,34 @@ where
 	let body = serde_json::to_string(&GraphqlEnvelope { query, variables })
 		.map_err(|_| error!("Senkuro: не удалось собрать GraphQL-запрос"))?;
 
-	let mut request = Request::post(api_url_for(site))?
-		.header("Content-Type", "application/json")
-		.header("Accept", "application/json")
-		.header("Origin", site)
-		.header("Referer", &format!("{site}/"))
-		.header("User-Agent", USER_AGENT);
-	if !cookie.is_empty() {
-		request = request.header("Cookie", cookie);
-	}
+	let mut attempt = 0;
+	let response = loop {
+		let mut request = Request::post(api_url_for(site))?
+			.header("Content-Type", "application/json")
+			.header("Accept", "application/json")
+			.header("Origin", site)
+			.header("Referer", &format!("{site}/"))
+			.header("User-Agent", USER_AGENT);
+		if !cookie.is_empty() {
+			request = request.header("Cookie", cookie);
+		}
 
-	let response = request.body(body).send()?;
-	if response.status_code() >= 400 {
-		return Err(error!("Senkuro API: HTTP ошибка"));
+		let result = request.body(&body).send();
+		let retry = match &result {
+			Ok(response) => is_retryable_status(response.status_code()),
+			Err(_) => true,
+		};
+		if retry && attempt < MAX_RETRIES {
+			attempt += 1;
+			sleep(RETRY_DELAY_SECONDS * attempt);
+			continue;
+		}
+		break result?;
+	};
+	match response.status_code() {
+		429 => bail!("Senkuro API: слишком много запросов, попробуй позже"),
+		code if code >= 400 => bail!("Senkuro API: HTTP ошибка {code}"),
+		_ => {}
 	}
 
 	let envelope = response.get_json_owned::<GraphqlResponse<T>>()?;
@@ -222,4 +247,19 @@ where
 	envelope
 		.data
 		.ok_or_else(|| error!("Senkuro API: пустой ответ"))
+}
+
+#[cfg(test)]
+mod retry_tests {
+	use super::*;
+	use aidoku_test::aidoku_test;
+
+	#[aidoku_test]
+	fn retryable_statuses() {
+		assert!(is_retryable_status(429));
+		assert!(is_retryable_status(503));
+		assert!(!is_retryable_status(200));
+		assert!(!is_retryable_status(404));
+		assert!(!is_retryable_status(403));
+	}
 }
