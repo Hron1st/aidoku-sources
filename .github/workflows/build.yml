@@ -97,7 +97,7 @@ jobs:
 
       - name: Build source list
         run: |
-          aidoku build sources/*/package.aix --name "Hronix: COM-X, Senkuro, MangaLib и Remanga"
+          aidoku build sources/*/package.aix --name "Hronix"
 
       - name: Add install page
         run: cp site/index.html public/index.html

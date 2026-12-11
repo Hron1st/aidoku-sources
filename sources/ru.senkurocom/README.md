@@ -1,4 +1,4 @@
-# Senkuro (.com)
+# Senkuro с выбором домена
 
 Источник Senkuro для Aidoku с выбором домена:
 

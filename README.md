@@ -1,15 +1,15 @@
-# Hronix: источники для Aidoku (COM-X, Senkuro .com, MangaLib и Remanga)
+# Hronix: источники для Aidoku (COM-X, Senkuro, MangaLib и Remanga)
 
 Русскоязычные источники для [Aidoku](https://aidoku.app) на iPhone и iPad. Ставятся без Mac и компьютера, прямо с телефона.
 
 | Источник | Сайт | Что умеет |
 |---|---|---|
 | **COM-X** | [com-x.life](https://com-x.life), зеркало [ru.com-x.life](https://ru.com-x.life) | Комиксы, манга, манхва. Каталог, поиск, фильтры, вход в аккаунт |
-| **Senkuro (.com)** | [senkuro.com](https://senkuro.com), [senkuro.me](https://senkuro.me) | Манга и манхва. Каталог, поиск, вход, раздел «Мои закладки» |
+| **Senkuro** | [senkuro.com](https://senkuro.com), [senkuro.me](https://senkuro.me) | Манга и манхва. Каталог, поиск, вход, раздел «Мои закладки» |
 | **MangaLib** | [mangalib.me](https://mangalib.me) и любой другой домен | Манга, манхва, маньхуа. Каталог, фильтры, вход через SocialLib |
 | **Remanga** | [remanga.org](https://remanga.org) | Манга, манхва, маньхуа. Каталог, поиск, вход в аккаунт |
 
-В Aidoku источники подписаны «(Hronix)», например «COM-X (Hronix)». Так их не спутать с официальными источниками Aidoku Community.
+В Aidoku список называется «Hronix», источники в нём носят свои обычные названия.
 
 Нужен Aidoku 0.9.0 или новее.
 
@@ -75,9 +75,9 @@ COM-X проверяет браузер, прежде чем показать с
 - **Автоматически**: для ru.com-x.life берётся российский сервер, для com-x.life глобальный;
 - **Глобальный** и **Россия**: выбор вручную, если страницы глав не грузятся.
 
-## Senkuro (.com)
+## Senkuro
 
-Это версия официального источника Senkuro с выбором домена. Ставится рядом с официальным и не мешает ему.
+Это версия официального источника Senkuro с выбором домена. Ставится рядом с официальным и не мешает ему. В Aidoku оба называются Senkuro. Наш отличается пунктом «Домен» в настройках источника.
 
 ### Домен
 
@@ -192,7 +192,7 @@ sources/
     res/              source.json, filters.json, settings.json, icon.png
   ru.mangalib/        MangaLib, копия из Aidoku Community
   ru.remanga/         Remanga, копия из Aidoku Community
-  ru.senkurocom/      Senkuro (.com)
+  ru.senkurocom/      Senkuro с выбором домена
     src/lib.rs        функции Source, домен, вход
     src/graphql.rs    запросы GraphQL
     src/bookmarks.rs  «Мои закладки»
@@ -228,7 +228,7 @@ site/index.html               страница установки на GitHub Pa
 
 ### MangaLib, Remanga и обновления из Aidoku Community
 
-`sources/ru.mangalib`, `sources/ru.remanga` и `templates/libgroup` скопированы из Aidoku Community. Единственная правка: к названию источника добавлено « (Hronix)», её делает скрипт синхронизации. Не правь эти папки здесь: при следующем обновлении правки сотрутся. Обновить копию:
+`sources/ru.mangalib`, `sources/ru.remanga` и `templates/libgroup` скопированы из Aidoku Community без изменений. Не правь эти папки здесь: при следующем обновлении правки сотрутся. Обновить копию:
 
 ```sh
 scripts/sync-upstream.sh
@@ -240,7 +240,7 @@ scripts/sync-upstream.sh
 
 GitHub Actions запускают его сами каждый день в 03:17 UTC. Если в MangaLib или Remanga есть изменения, бот `github-actions` делает коммит «Sync sources from Aidoku Community», и обновление уходит пользователям.
 
-### Senkuro (.com) и официальный Senkuro
+### Наш Senkuro и официальный Senkuro
 
 `sources/ru.senkurocom` сделан на основе официального `ru.senkuro` и изменён, поэтому его нельзя обновлять копированием. Скрипт синхронизации записывает версию официального источника в `third_party/aidoku-community/ru.senkuro.tree`. Когда она меняется, на GitHub появляется issue «Официальный Senkuro обновился» со ссылкой на изменения. Посмотри их, перенеси исправления в `sources/ru.senkurocom`, подними `version` и закрой issue.
 
