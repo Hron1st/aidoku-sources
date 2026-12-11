@@ -6,7 +6,7 @@
 			"Senkuro",
 			"Сенкуро"
 		],
-		"version": 1,
+		"version": 2,
 		"urls": [
 			"https://senkuro.com",
 			"https://senkuro.me"
@@ -33,6 +33,11 @@
 		{
 			"id": "recommendations",
 			"name": "Рекомендации"
+		},
+		{
+			"id": "api-debug",
+			"name": "Диагностика API (временно)",
+			"kind": 1
 		}
 	]
 }
