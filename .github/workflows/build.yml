@@ -1,0 +1,80 @@
+name: Build sources
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+
+      - name: Cache cargo
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            sources/**/target/
+          key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
+          restore-keys: ${{ runner.os }}-cargo-
+
+      - name: Resolve aidoku-cli revision
+        id: cli
+        run: echo "rev=$(git ls-remote https://github.com/Aidoku/aidoku-rs.git HEAD | cut -f1)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache aidoku-cli
+        uses: actions/cache@v4
+        with:
+          path: ~/.local/aidoku-cli
+          key: aidoku-cli-${{ runner.os }}-${{ steps.cli.outputs.rev }}
+
+      - name: Install aidoku-cli
+        run: |
+          if [[ ! -x "$HOME/.local/aidoku-cli/bin/aidoku" ]]; then
+            cargo install --git https://github.com/Aidoku/aidoku-rs --rev "${{ steps.cli.outputs.rev }}" \
+              --root "$HOME/.local/aidoku-cli" aidoku-cli
+          fi
+          echo "$HOME/.local/aidoku-cli/bin" >> "$GITHUB_PATH"
+
+      - name: Package and verify sources
+        run: |
+          set -euo pipefail
+          for source in sources/*; do
+            [[ -f "$source/Cargo.toml" ]] || continue
+            echo "::group::$source"
+            (cd "$source" && aidoku package && aidoku verify package.aix)
+            echo "::endgroup::"
+          done
+
+      - name: Build source list
+        run: aidoku build sources/*/package.aix --name "COM-X for Aidoku"
+
+      - name: Upload packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: packages
+          path: public/sources/*.aix
+
+      - name: Deploy to GitHub Pages
+        if: github.ref == 'refs/heads/main'
+        uses: JamesIves/github-pages-deploy-action@v4
+        with:
+          branch: gh-pages
+          folder: public
+          single-commit: true

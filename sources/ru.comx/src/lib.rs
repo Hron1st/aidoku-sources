@@ -1,0 +1,316 @@
+#![no_std]
+extern crate alloc;
+
+mod net;
+mod parser;
+
+use aidoku::{
+	Chapter, DeepLinkHandler, DeepLinkResult, DynamicFilters, Filter, FilterValue, HashMap,
+	ImageRequestProvider, Listing, ListingProvider, Manga, MangaPageResult, MultiSelectFilter,
+	Page, PageContext, Result, Source, WebLoginHandler,
+	alloc::{String, Vec, borrow::Cow, string::ToString},
+	helpers::uri::encode_uri_component,
+	imports::{
+		html::Html,
+		net::{Request, TimeUnit, set_rate_limit},
+		std::current_date,
+	},
+	prelude::*,
+};
+
+use net::Client;
+
+pub const BASE_URL: &str = "https://com-x.life";
+pub const HOST: &str = "com-x.life";
+
+/// Sort options in the same order as res/filters.json.
+const SORT_VALUES: [&str; 6] = ["date", "editdate", "rating", "news_read", "comm_num", "ltitle"];
+
+struct ComX {
+	client: Client,
+}
+
+impl Source for ComX {
+	fn new() -> Self {
+		set_rate_limit(3, 1, TimeUnit::Seconds);
+		Self {
+			client: Client::new(),
+		}
+	}
+
+	fn get_search_manga_list(
+		&self,
+		query: Option<String>,
+		page: i32,
+		filters: Vec<FilterValue>,
+	) -> Result<MangaPageResult> {
+		if let Some(query) = query.as_deref().map(str::trim).filter(|q| !q.is_empty()) {
+			let url = format!(
+				"{BASE_URL}/search/{}/page/{page}/",
+				encode_uri_component(query)
+			);
+			let html = self.client.get_html(&url)?;
+			return Ok(parser::parse_manga_list(&html));
+		}
+
+		let mut sort = "rating";
+		let mut direction = "desc";
+		let mut segments: Vec<String> = Vec::new();
+		let this_year = current_year();
+		let mut year_from = 1980;
+		let mut year_to = this_year;
+
+		for filter in filters {
+			match filter {
+				FilterValue::Sort {
+					index, ascending, ..
+				} => {
+					sort = SORT_VALUES.get(index as usize).copied().unwrap_or("rating");
+					direction = if ascending { "asc" } else { "desc" };
+				}
+				FilterValue::MultiSelect {
+					id,
+					included,
+					excluded,
+				} => {
+					if !included.is_empty() {
+						segments.push(format!("{id}={}", included.join(",")));
+					}
+					if !excluded.is_empty() {
+						segments.push(format!("exc_{id}={}", excluded.join(",")));
+					}
+				}
+				FilterValue::Range { from, to, .. } => {
+					if let Some(from) = from {
+						let from = from as i32;
+						if (1980..=this_year).contains(&from) {
+							year_from = from;
+						}
+					}
+					if let Some(to) = to {
+						let to = to as i32;
+						if (1980..=this_year).contains(&to) {
+							year_to = to;
+						}
+					}
+				}
+				_ => {}
+			}
+		}
+
+		// The site redirects to /comix-read/ in a loop without the year segments.
+		let mut url = format!("{BASE_URL}/ComicList/");
+		for segment in segments {
+			url.push_str(&segment);
+			url.push('/');
+		}
+		url.push_str(&format!("y[from]={year_from}/y[to]={year_to}/"));
+		if page > 1 {
+			url.push_str(&format!("page/{page}/"));
+		}
+
+		let body = format!(
+			"dlenewssortby={sort}&dledirection={direction}&set_new_sort=dle_sort_xfilter&set_direction_sort=dle_direction_xfilter"
+		);
+		let html = self.client.post_form_html(&url, &body)?;
+		Ok(parser::parse_manga_list(&html))
+	}
+
+	fn get_manga_update(
+		&self,
+		mut manga: Manga,
+		needs_details: bool,
+		needs_chapters: bool,
+	) -> Result<Manga> {
+		let url = manga_url(&manga.key);
+		let source = self.client.get_string(&url)?;
+		let html = Html::parse_with_url(source.as_bytes(), &url)?;
+
+		if needs_details {
+			parser::parse_manga_details(&html, &mut manga);
+			manga.url = Some(url.clone());
+		}
+		if needs_chapters {
+			manga.chapters = Some(parser::parse_chapters(&html, &source)?);
+		}
+		Ok(manga)
+	}
+
+	fn get_page_list(&self, _manga: Manga, chapter: Chapter) -> Result<Vec<Page>> {
+		let url = format!("{BASE_URL}/reader/{}", chapter.key);
+		let response = self.client.get(&url)?;
+		if response
+			.get_url()
+			.is_some_and(|u| u.contains("/404.html"))
+		{
+			bail!("Глава недоступна. Войди в аккаунт в настройках источника.");
+		}
+		let body = response.get_string()?;
+		if body.contains("Выпуск был удален по требованию правообладателя") {
+			bail!("Глава удалена по требованию правообладателя.");
+		}
+		parser::parse_pages(&body)
+	}
+}
+
+impl ListingProvider for ComX {
+	fn get_manga_list(&self, listing: Listing, page: i32) -> Result<MangaPageResult> {
+		let sort = match listing.id.as_str() {
+			"updated" => "editdate",
+			"new" => "date",
+			_ => "rating",
+		};
+		let mut url = format!("{BASE_URL}/comix-read/");
+		if page > 1 {
+			url.push_str(&format!("page/{page}/"));
+		}
+		let body = format!(
+			"dlenewssortby={sort}&dledirection=desc&set_new_sort=dle_sort_cat_1&set_direction_sort=dle_direction_cat_1"
+		);
+		let html = self.client.post_form_html(&url, &body)?;
+		Ok(parser::parse_manga_list(&html))
+	}
+}
+
+impl DynamicFilters for ComX {
+	fn get_dynamic_filters(&self) -> Result<Vec<Filter>> {
+		let html = self.client.get_string(&format!("{BASE_URL}/comix-read/"))?;
+		let groups = parser::parse_xfilter(&html)?;
+		let mut filters = Vec::new();
+		for (id, title) in [
+			("g", "Жанры"),
+			("p.cat", "Разделы"),
+			("t", "Тип выпуска"),
+			("st", "Статус"),
+		] {
+			let Some(values) = groups.get(id) else {
+				continue;
+			};
+			if values.is_empty() {
+				continue;
+			}
+			filters.push(
+				MultiSelectFilter {
+					id: Cow::Owned(id.into()),
+					title: Some(Cow::Owned(title.into())),
+					is_genre: id == "g",
+					can_exclude: true,
+					uses_tag_style: id == "g",
+					options: values
+						.iter()
+						.map(|(_, name)| Cow::Owned(name.clone()))
+						.collect(),
+					ids: Some(
+						values
+							.iter()
+							.map(|(value_id, _)| Cow::Owned(value_id.clone()))
+							.collect(),
+					),
+					..Default::default()
+				}
+				.into(),
+			);
+		}
+		Ok(filters)
+	}
+}
+
+impl ImageRequestProvider for ComX {
+	fn get_image_request(&self, url: String, _context: Option<PageContext>) -> Result<Request> {
+		Ok(self.client.image_request(&url)?)
+	}
+}
+
+impl DeepLinkHandler for ComX {
+	fn handle_deep_link(&self, url: String) -> Result<Option<DeepLinkResult>> {
+		let Some(path) = path_of(&url) else {
+			return Ok(None);
+		};
+
+		// https://com-x.life/reader/13693/373790
+		if let Some(rest) = path.strip_prefix("/reader/") {
+			let mut parts = rest.trim_end_matches('/').split('/');
+			let (Some(manga_id), Some(chapter_id)) = (parts.next(), parts.next()) else {
+				return Ok(None);
+			};
+			if !is_digits(manga_id) || !is_digits(chapter_id) {
+				return Ok(None);
+			}
+			let reader_url = format!("{BASE_URL}{path}");
+			let Some(manga_key) = self.client.find_manga_path(&reader_url, manga_id)? else {
+				return Ok(None);
+			};
+			return Ok(Some(DeepLinkResult::Chapter {
+				manga_key,
+				key: format!("{manga_id}/{chapter_id}"),
+			}));
+		}
+
+		// https://com-x.life/13693-sword-master-with-stars-zvezdnyj-master-mecha.html
+		let file = path.trim_start_matches('/');
+		if file.ends_with(".html")
+			&& !file.contains('/')
+			&& file.split('-').next().is_some_and(is_digits)
+		{
+			return Ok(Some(DeepLinkResult::Manga {
+				key: format!("/{file}"),
+			}));
+		}
+		Ok(None)
+	}
+}
+
+impl WebLoginHandler for ComX {
+	fn handle_web_login(&self, key: String, cookies: HashMap<String, String>) -> Result<bool> {
+		let has = |name: &str| cookies.get(name).is_some_and(|v| !v.is_empty() && v != "0");
+		match key.as_str() {
+			// DLE keeps the session in dle_user_id + dle_password.
+			"login" => Ok(has("dle_user_id") && has("dle_password")),
+			"verify" => Ok(has(net::TRUST_COOKIE)),
+			_ => Ok(false),
+		}
+	}
+}
+
+/// Manga keys are site paths like "/13693-slug.html".
+pub fn manga_url(key: &str) -> String {
+	if key.starts_with("http") {
+		key.to_string()
+	} else {
+		format!("{BASE_URL}{key}")
+	}
+}
+
+/// Returns the path (with query) of a COM-X url, or None for other hosts.
+fn path_of(url: &str) -> Option<&str> {
+	let rest = url
+		.strip_prefix("https://")
+		.or_else(|| url.strip_prefix("http://"))?;
+	let (host, path) = match rest.find('/') {
+		Some(i) => (&rest[..i], &rest[i..]),
+		None => (rest, "/"),
+	};
+	if host == HOST || host.ends_with(".com-x.life") {
+		Some(path.split(['#', '?']).next().unwrap_or(path))
+	} else {
+		None
+	}
+}
+
+fn is_digits(s: &str) -> bool {
+	!s.is_empty() && s.bytes().all(|b| b.is_ascii_digit())
+}
+
+fn current_year() -> i32 {
+	let days = current_date().div_euclid(86_400);
+	parser::civil_from_days(days).0
+}
+
+register_source!(
+	ComX,
+	ListingProvider,
+	DynamicFilters,
+	ImageRequestProvider,
+	DeepLinkHandler,
+	WebLoginHandler
+);

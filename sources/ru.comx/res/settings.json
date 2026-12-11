@@ -1,0 +1,50 @@
+[
+	{
+		"type": "group",
+		"title": "Проверка сайта",
+		"items": [
+			{
+				"type": "login",
+				"method": "web",
+				"key": "verify",
+				"url": "https://com-x.life/",
+				"title": "Пройти проверку COM-X",
+				"logoutTitle": "Пройти проверку заново",
+				"refreshes": ["content", "listings"]
+			}
+		],
+		"footer": "COM-X проверяет браузер перед показом страниц. Источник проходит проверку сам через скрытый WebView. Если каталог не грузится, нажми кнопку и дождись открытия главной страницы сайта."
+	},
+	{
+		"type": "group",
+		"title": "Аккаунт",
+		"items": [
+			{
+				"type": "login",
+				"method": "web",
+				"key": "login",
+				"url": "https://com-x.life/",
+				"title": "Войти в аккаунт COM-X",
+				"logoutTitle": "Выйти из аккаунта",
+				"clearCookiesOnLogOut": true,
+				"refreshes": ["content", "listings"]
+			}
+		],
+		"footer": "Вход нужен для глав, которые сайт показывает только авторизованным. Войди через форму сайта. Окно закроется само после входа. Пароль не сохраняется в источнике."
+	},
+	{
+		"type": "group",
+		"title": "Изображения",
+		"items": [
+			{
+				"type": "select",
+				"key": "imageHost",
+				"title": "Сервер картинок",
+				"values": ["auto", "img", "rus"],
+				"titles": ["Автоматически", "Глобальный", "Россия"],
+				"default": "auto"
+			}
+		],
+		"footer": "Если страницы глав не загружаются, смени сервер картинок."
+	}
+]
