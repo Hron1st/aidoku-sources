@@ -1,3 +1,4 @@
+#![allow(dead_code)]
 //! Temporary diagnostics: reads the Senkuro GraphQL schema with the user's login
 //! and shows the parts related to bookmarks, so the bookmark query can be found.
 
@@ -208,58 +209,131 @@ fn is_scalar(notes: &[String]) -> bool {
 	notes.iter().any(|n| n.contains("must not have a selection") || n.contains("no subfields"))
 }
 
+const SUBJECT_CANDIDATES: &[&str] = &[
+	"subject", "target", "entity", "item", "object", "content", "subjectId", "subjectType",
+	"subjectSlug", "mangaSlug", "slug", "title", "chapterId", "chapterNumber", "chapterSlug",
+	"lastChapter", "chapter", "branchId", "branch", "volume", "rating", "score", "note",
+	"isPublic", "favorite", "readAt", "lastReadAt", "progress",
+];
+
+const SUBJECT_TYPES: &[&str] = &["MANGA", "Manga", "BOOK", "TITLE", "COMIC", "RANOBE", "NOVEL"];
+
+fn short(text: &str, limit: usize) -> String {
+	let head: String = text.chars().take(limit).collect();
+	if head.len() < text.len() { format!("{head}…") } else { head }
+}
+
+fn raw(out: &mut String, title: &str, query: &str, limit: usize) -> Option<Value> {
+	out.push_str(&format!("\n## {title}\n{query}\n"));
+	match post(query) {
+		Ok((status, text)) => {
+			out.push_str(&format!("HTTP {status}\n{}\n", short(&text, limit)));
+			serde_json::from_str(&text).ok()
+		}
+		Err(e) => {
+			out.push_str(&format!("ошибка: {e}\n"));
+			None
+		}
+	}
+}
+
 /// Builds the report text.
 pub fn report() -> String {
 	let mut out = format!(
-		"Senkuro API: {}\nВход: {}\nДиагностика v3: поиск полей\n",
+		"Senkuro API: {}\nВход: {}\nДиагностика v4: закладки\n",
 		api_url(),
 		if cookie_header().is_empty() { "нет" } else { "есть" }
 	);
 
-	let mut requests = 0usize;
-	let mut queue: Vec<(Vec<String>, bool)> = vec![(Vec::new(), true)];
-	let mut index = 0;
-	while index < queue.len() && requests < MAX_REQUESTS {
-		let (path, root) = queue[index].clone();
-		index += 1;
-		let candidates = if root { ROOT_CANDIDATES } else { CANDIDATES };
-		let result = probe(&path, candidates, &mut requests);
+	let me = raw(&mut out, "Мой пользователь", "{viewer{user{id slug name}}}", 400);
+	let Some(user_id) = me
+		.as_ref()
+		.and_then(|v| v["data"]["viewer"]["user"]["id"].as_str().map(String::from))
+	else {
+		out.push_str("\nНе получил id пользователя. Проверь вход.\n");
+		return out;
+	};
 
-		let shown = if path.is_empty() { "Query".to_string() } else { path.join(".") };
-		out.push_str(&format!(
-			"\n[{shown}] тип {}\n",
-			result.type_name.as_deref().unwrap_or("?")
-		));
-		if let Some(note) = &result.note {
-			out.push_str(&format!("  ! {note}\n"));
-		}
-		if result.existing.len() == candidates.len() && result.note.is_some() {
-			out.push_str("  (ответ не разобран, пропускаю)\n");
-			continue;
-		}
-		for (name, notes) in &result.existing {
-			if notes.is_empty() {
-				out.push_str(&format!("  + {name}\n"));
-			} else {
-				for note in notes {
-					out.push_str(&format!("  + {name}: {note}\n"));
-				}
+	// Which subjectType value is accepted.
+	let mut subject_type = None;
+	for value in SUBJECT_TYPES {
+		let query = format!(
+			"{{userBookmarks(userId:\"{user_id}\",subjectType:{value},first:1){{totalCount}}}}"
+		);
+		if let Some(v) = raw(&mut out, &format!("subjectType {value}"), &query, 400) {
+			if v["data"]["userBookmarks"]["totalCount"].is_number() {
+				subject_type = Some(*value);
+				break;
 			}
-			let expand = path.len() < MAX_DEPTH
-				&& !is_scalar(notes)
-				&& !SKIP_EXPAND.contains(&name.as_str())
-				&& !(root && name != "viewer" && !interesting(name));
-			if expand {
-				let mut child = path.clone();
-				child.push(name.clone());
-				queue.push((child, false));
-			}
-		}
-		for hint in &result.hints {
-			out.push_str(&format!("  ? {hint}\n"));
 		}
 	}
-	out.push_str(&format!("\nЗапросов: {requests}\n"));
+	let Some(subject_type) = subject_type else {
+		out.push_str("\nНи одно значение subjectType не подошло.\n");
+		return out;
+	};
+
+	// Which fields of a bookmark exist besides the known ones.
+	let path = [
+		format!("userBookmarks(userId:\"{user_id}\",subjectType:{subject_type},first:1)"),
+		"edges".to_string(),
+		"node".to_string(),
+	];
+	let mut requests = 0;
+	let result = probe(&path, SUBJECT_CANDIDATES, &mut requests);
+	out.push_str(&format!(
+		"\n## Поля закладки (тип {})\n",
+		result.type_name.as_deref().unwrap_or("?")
+	));
+	if let Some(note) = &result.note {
+		out.push_str(&format!("  ! {note}\n"));
+	}
+	for (name, notes) in &result.existing {
+		let note = notes.first().map(|n| short(n, 160)).unwrap_or_default();
+		out.push_str(&format!("  + {name} {note}\n"));
+	}
+	for hint in &result.hints {
+		out.push_str(&format!("  ? {hint}\n"));
+	}
+
+	// Real data: first bookmarks with the object fields asked by __typename.
+	let objects: Vec<&str> = result
+		.existing
+		.iter()
+		.filter(|(_, notes)| !is_scalar(notes))
+		.map(|(name, _)| name.as_str())
+		.collect();
+	let scalars: Vec<&str> = result
+		.existing
+		.iter()
+		.filter(|(_, notes)| is_scalar(notes))
+		.map(|(name, _)| name.as_str())
+		.collect();
+	let mut fields = String::from("id status number page createdAt updatedAt");
+	for name in &scalars {
+		fields.push(' ');
+		fields.push_str(name);
+	}
+	for name in &objects {
+		fields.push_str(&format!(
+			" {name}{{__typename ... on Manga{{id slug titles{{lang content}}}}}}"
+		));
+	}
+	let query = format!(
+		"{{userBookmarks(userId:\"{user_id}\",subjectType:{subject_type},first:3){{totalCount pageInfo{{hasNextPage endCursor}} edges{{node{{{fields}}}}}}}}}"
+	);
+	raw(&mut out, "Первые закладки", &query, 3000);
+
+	// Same without the Manga fragment, in case the subject type is named differently.
+	if !objects.is_empty() {
+		let mut plain = String::from("id status number");
+		for name in &objects {
+			plain.push_str(&format!(" {name}{{__typename}}"));
+		}
+		let query = format!(
+			"{{userBookmarks(userId:\"{user_id}\",subjectType:{subject_type},first:3){{edges{{node{{{plain}}}}}}}}}"
+		);
+		raw(&mut out, "Типы связанных объектов", &query, 1500);
+	}
 	out
 }
 
