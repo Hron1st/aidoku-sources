@@ -65,6 +65,9 @@ jobs:
       - name: Build source list
         run: aidoku build sources/*/package.aix --name "COM-X и Senkuro для Aidoku"
 
+      - name: Add install page
+        run: cp site/index.html public/index.html
+
       - name: Upload packages
         uses: actions/upload-artifact@v4
         with:

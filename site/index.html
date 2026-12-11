@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>COM-X и Senkuro для Aidoku</title>
+<meta name="description" content="Список источников для Aidoku: COM-X и Senkuro (.com).">
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #f5f5f7;
+    --card: #ffffff;
+    --text: #1d1d1f;
+    --muted: #6e6e73;
+    --line: #e3e3e8;
+    --accent: #0a66ff;
+    --accent-text: #ffffff;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #000000;
+      --card: #1c1c1e;
+      --text: #f5f5f7;
+      --muted: #98989d;
+      --line: #2c2c2e;
+      --accent: #2f7dff;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: max(24px, env(safe-area-inset-top)) 16px 48px;
+    background: var(--bg);
+    color: var(--text);
+    font: 17px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+  main { max-width: 560px; margin: 0 auto; }
+  h1 { font-size: 28px; line-height: 1.2; margin: 8px 0 4px; }
+  h2 { font-size: 20px; margin: 32px 0 12px; }
+  p { margin: 0 0 12px; }
+  .lead { color: var(--muted); margin-bottom: 24px; }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 16px;
+    margin-bottom: 12px;
+  }
+  .button {
+    display: block;
+    text-align: center;
+    background: var(--accent);
+    color: var(--accent-text);
+    text-decoration: none;
+    font-weight: 600;
+    padding: 14px 16px;
+    border-radius: 12px;
+    margin: 8px 0 12px;
+  }
+  .button:active { opacity: .8; }
+  .secondary {
+    width: 100%;
+    background: transparent;
+    color: var(--accent);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 12px 16px;
+    font: inherit;
+    font-weight: 600;
+  }
+  code {
+    display: block;
+    overflow-wrap: anywhere;
+    background: var(--bg);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 10px 12px;
+    font: 14px/1.4 ui-monospace, Menlo, monospace;
+    margin: 8px 0;
+  }
+  .source { display: flex; gap: 12px; align-items: center; }
+  .source img { width: 48px; height: 48px; border-radius: 12px; flex: none; }
+  .source .name { font-weight: 600; }
+  .source .meta { color: var(--muted); font-size: 14px; }
+  ol { padding-left: 20px; margin: 0; }
+  li { margin-bottom: 6px; }
+  .muted { color: var(--muted); font-size: 14px; }
+  a { color: var(--accent); }
+</style>
+</head>
+<body>
+<main>
+  <h1>COM-X и Senkuro для Aidoku</h1>
+  <p class="lead">Русскоязычные источники для приложения Aidoku на iPhone и iPad.</p>
+
+  <div class="card">
+    <a class="button" id="add" href="aidoku://addSourceList?url=https%3A%2F%2Fhron1st.github.io%2Faidoku-sources%2Findex.min.json">Добавить в Aidoku</a>
+    <p class="muted">Кнопка откроет Aidoku и добавит список источников. Нужен Aidoku 0.9.0 или новее.</p>
+  </div>
+
+  <h2>Источники</h2>
+  <div id="sources">
+    <div class="card source">
+      <div><div class="name">COM-X</div><div class="meta">com-x.life, ru.com-x.life</div></div>
+    </div>
+    <div class="card source">
+      <div><div class="name">Senkuro (.com)</div><div class="meta">senkuro.com, senkuro.me</div></div>
+    </div>
+  </div>
+
+  <h2>Если кнопка не сработала</h2>
+  <div class="card">
+    <ol>
+      <li>Открой Aidoku → Настройки → Списки источников.</li>
+      <li>Нажми + и вставь ссылку:</li>
+    </ol>
+    <code id="url">https://hron1st.github.io/aidoku-sources/index.min.json</code>
+    <button class="secondary" id="copy" type="button">Скопировать ссылку</button>
+    <ol start="3" style="margin-top:12px">
+      <li>Во вкладке «Обзор» установи COM-X и Senkuro (.com).</li>
+    </ol>
+  </div>
+
+  <h2>Первая настройка</h2>
+  <div class="card">
+    <p><strong>COM-X.</strong> Если каталог не грузится: Настройки источника → «Пройти проверку». Для закрытых глав: «Войти через com-x.life». Не открывается сайт: Базовый URL → ru.com-x.life.</p>
+    <p><strong>Senkuro (.com).</strong> Выбери домен: senkuro.com для Украины и Европы, senkuro.me для России. Войди через сайт, и появятся разделы «Мои закладки».</p>
+  </div>
+
+  <p class="muted">Подробная инструкция и решение проблем: <a href="https://github.com/Hron1st/aidoku-sources#readme">github.com/Hron1st/aidoku-sources</a>. Пароль вводится только на сайте и хранится только на твоём устройстве. Проект не связан с COM-X, Senkuro и Aidoku.</p>
+</main>
+<script>
+  // Show current versions and icons from the source list.
+  fetch("index.min.json", { cache: "no-store" })
+    .then(function (r) { return r.json(); })
+    .then(function (list) {
+      var box = document.getElementById("sources");
+      box.textContent = "";
+      list.sources.forEach(function (s) {
+        var card = document.createElement("div");
+        card.className = "card source";
+        var img = document.createElement("img");
+        img.src = s.iconURL;
+        img.alt = "";
+        var text = document.createElement("div");
+        var name = document.createElement("div");
+        name.className = "name";
+        name.textContent = s.name;
+        var meta = document.createElement("div");
+        meta.className = "meta";
+        meta.textContent = (s.baseURL || "").replace("https://", "") + " · версия " + s.version;
+        text.appendChild(name);
+        text.appendChild(meta);
+        card.appendChild(img);
+        card.appendChild(text);
+        box.appendChild(card);
+      });
+    })
+    .catch(function () {});
+
+  document.getElementById("copy").addEventListener("click", function () {
+    var url = document.getElementById("url").textContent;
+    var button = this;
+    navigator.clipboard.writeText(url).then(function () {
+      button.textContent = "Ссылка скопирована";
+    }, function () {
+      button.textContent = "Выдели ссылку и скопируй вручную";
+    });
+  });
+</script>
+</body>
+</html>
