@@ -1,11 +1,12 @@
-# Источники для Aidoku: COM-X и Senkuro (.com)
+# Источники для Aidoku: COM-X, Senkuro (.com) и MangaLib
 
-Два русскоязычных источника для [Aidoku](https://aidoku.app) на iPhone и iPad. Ставятся без Mac и компьютера, прямо с телефона.
+Русскоязычные источники для [Aidoku](https://aidoku.app) на iPhone и iPad. Ставятся без Mac и компьютера, прямо с телефона.
 
 | Источник | Сайт | Что умеет |
 |---|---|---|
 | **COM-X** | [com-x.life](https://com-x.life), зеркало [ru.com-x.life](https://ru.com-x.life) | Комиксы, манга, манхва. Каталог, поиск, фильтры, вход в аккаунт |
 | **Senkuro (.com)** | [senkuro.com](https://senkuro.com), [senkuro.me](https://senkuro.me) | Манга и манхва. Каталог, поиск, вход, раздел «Мои закладки» |
+| **MangaLib** | [mangalib.me](https://mangalib.me) и любой другой домен | Манга, манхва, маньхуа. Каталог, фильтры, вход через SocialLib |
 
 Нужен Aidoku 0.9.0 или новее.
 
@@ -26,7 +27,7 @@
    https://hron1st.github.io/aidoku-sources/index.min.json
    ```
 
-3. Открой вкладку **Обзор**. Найди COM-X и Senkuro (.com) и нажми «Установить».
+3. Открой вкладку **Обзор**. Найди нужные источники и нажми «Установить».
 
 Ссылка должна заканчиваться на `index.min.json`. Адрес без него Aidoku не примет.
 
@@ -99,6 +100,22 @@ COM-X проверяет браузер, прежде чем показать с
 
 Номер прочитанной главы не переносится. Источники Aidoku не умеют отмечать главы прочитанными.
 
+## MangaLib
+
+Это официальный источник MangaLib из [Aidoku Community](https://github.com/Aidoku-Community/sources) без изменений. ID тот же (`ru.mangalib`), поэтому библиотека и прогресс сохраняются, если раньше ты ставил MangaLib из официального списка.
+
+Если у тебя добавлены оба списка (этот и Aidoku Community), MangaLib будет в обоих. Это один и тот же источник, ставь любой.
+
+### Домен
+
+**Настройки источника** → **Веб домен**. По умолчанию `https://mangalib.me`. Если сайт у тебя открывается по другому адресу, впиши его сюда.
+
+**Домен API**: если каталог или главы не грузятся, выбери другой сервер. Их четыре, в том числе API официального приложения.
+
+### Вход
+
+**Настройки источника** → **«Войти через SocialLib»**. Окно входа открывается на mangalib.me.
+
 ## Если главы отображаются некорректно
 
 Страницы обрезаны, идут не по порядку, листаются боком или между ними большие пробелы? Поставь режим чтения **«Вебтун»**. Многие тайтлы на COM-X и Senkuro (манхва, маньхуа) сделаны длинной вертикальной лентой.
@@ -126,6 +143,8 @@ COM-X проверяет браузер, прежде чем показать с
 | COM-X: «доступ запрещён (403)» или «нужен вход» | Войди в аккаунт в настройках источника |
 | COM-X: сайт не открывается совсем | Выбери зеркало `https://ru.com-x.life` в пункте «Базовый URL» |
 | COM-X: страницы глав не грузятся | Смени «Сервер картинок» |
+| MangaLib: каталог или главы не грузятся | Настройки источника → «Домен API» → другой сервер |
+| MangaLib: сайт не открывается | Впиши рабочий адрес в «Веб домен» |
 | Senkuro: ошибка HTTP или сайт не грузится | Смени домен. Если стоит VPN, попробуй без него или с другой страной |
 | Senkuro: «Войди в Senkuro...» в закладках | Войди через сайт в настройках источника, затем перезапусти Aidoku |
 | На iOS 16 и ниже COM-X каждый раз проверяет браузер | Так и должно быть: старые iOS не сохраняют данные скрытого окна. Проверка занимает несколько секунд |
@@ -150,12 +169,16 @@ sources/
     src/net.rs        запросы, cookies, проверка браузера через WebView
     src/parser.rs     разбор HTML и window.__DATA__
     res/              source.json, filters.json, settings.json, icon.png
+  ru.mangalib/        MangaLib, копия из Aidoku Community
   ru.senkurocom/      Senkuro (.com)
     src/lib.rs        функции Source, домен, вход
     src/graphql.rs    запросы GraphQL
     src/bookmarks.rs  «Мои закладки»
     res/              source.json, settings.json, icon.png
 .github/workflows/build.yml   сборка и публикация
+templates/libgroup/           общий код Lib-сайтов, копия из Aidoku Community
+scripts/sync-upstream.sh      обновление копий из Aidoku Community
+third_party/aidoku-community/ лицензии и версия скопированного кода
 site/index.html               страница установки на GitHub Pages
 ```
 
@@ -168,6 +191,16 @@ site/index.html               страница установки на GitHub Pa
 3. создаёт список источников (`aidoku build`) и публикует его в ветку `gh-pages`.
 
 Готовые `.aix` можно скачать в разделе Actions → последний запуск → Artifacts.
+
+### MangaLib и обновления из Aidoku Community
+
+`sources/ru.mangalib` и `templates/libgroup` скопированы из Aidoku Community без изменений. Не правь их здесь: при следующем обновлении правки сотрутся. Обновить копию:
+
+```sh
+scripts/sync-upstream.sh
+```
+
+Скрипт берёт свежую версию и записывает её номер в `third_party/aidoku-community/REVISION`.
 
 ### Как выпустить обновление
 
@@ -196,7 +229,7 @@ cargo test --target wasm32-unknown-unknown
 ## Благодарности
 
 - [Aidoku](https://github.com/Aidoku/Aidoku) и [aidoku-rs](https://github.com/Aidoku/aidoku-rs): приложение и API для источников.
-- [Aidoku Community Sources](https://github.com/Aidoku-Community/sources): основа источника Senkuro.
+- [Aidoku Community Sources](https://github.com/Aidoku-Community/sources): источник MangaLib и основа источника Senkuro. Код распространяется по лицензиям MIT и Apache 2.0, их тексты лежат в `third_party/aidoku-community`.
 - [Keiyoushi](https://github.com/keiyoushi/extensions-source): расширение COM-X для Mihon помогло разобраться в устройстве сайта.
 
-Проект не связан с COM-X, Senkuro и Aidoku.
+Проект не связан с COM-X, Senkuro, MangaLib и Aidoku.
