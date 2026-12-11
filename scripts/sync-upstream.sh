@@ -27,5 +27,12 @@ done
 
 mkdir -p third_party/aidoku-community
 cp "$tmp/upstream/LICENSE-MIT" "$tmp/upstream/LICENSE-APACHE" third_party/aidoku-community/
-echo "$UPSTREAM @ $revision" > third_party/aidoku-community/REVISION
-echo "Synced ${paths[*]} from $UPSTREAM @ $revision"
+# Record the upstream revision only when the copied code changed,
+# so unrelated upstream commits do not create empty updates here.
+if [[ ! -f third_party/aidoku-community/REVISION ]] || \
+   [[ -n "$(git status --porcelain -- "${paths[@]}" third_party/aidoku-community/LICENSE-MIT third_party/aidoku-community/LICENSE-APACHE)" ]]; then
+  echo "$UPSTREAM @ $revision" > third_party/aidoku-community/REVISION
+  echo "Synced ${paths[*]} from $UPSTREAM @ $revision"
+else
+  echo "No changes in ${paths[*]} (upstream @ $revision)"
+fi

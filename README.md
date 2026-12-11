@@ -202,6 +202,8 @@ scripts/sync-upstream.sh
 
 Скрипт берёт свежую версию и записывает её номер в `third_party/aidoku-community/REVISION`.
 
+GitHub Actions запускают его сами каждый день в 03:17 UTC. Если в MangaLib есть изменения, бот `github-actions` делает коммит «Sync sources from Aidoku Community», и обновление уходит пользователям.
+
 ### Как выпустить обновление
 
 1. Измени код.
