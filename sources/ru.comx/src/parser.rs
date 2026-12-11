@@ -3,7 +3,7 @@
 //! Selectors and the `window.__DATA__` / `window.__XFILTER__` formats follow the
 //! COM-X markup (DLE engine). Check them against the live site after changes.
 
-use crate::BASE_URL;
+use crate::{base_url, is_ru_mirror};
 use aidoku::{
 	Chapter, ContentRating, HashMap, Manga, MangaPageResult, MangaStatus, Page, PageContent,
 	Result, Viewer,
@@ -34,7 +34,7 @@ pub fn parse_manga_list(html: &Document) -> MangaPageResult {
 			};
 			let raw_title = link.own_text().or_else(|| link.text()).unwrap_or_default();
 			entries.push(Manga {
-				url: Some(format!("{BASE_URL}{key}")),
+				url: Some(format!("{}{key}", base_url())),
 				key,
 				title: local_title(&raw_title),
 				cover: item.select_first("img").and_then(|img| image_attr(&img)),
@@ -93,9 +93,9 @@ fn absolute(url: &str) -> String {
 	} else if url.starts_with("//") {
 		format!("https:{url}")
 	} else if url.starts_with('/') {
-		format!("{BASE_URL}{url}")
+		format!("{}{url}", base_url())
 	} else {
-		format!("{BASE_URL}/{url}")
+		format!("{}/{url}", base_url())
 	}
 }
 
@@ -309,7 +309,7 @@ pub fn parse_chapters(html: &Document, source: &str) -> Result<Vec<Chapter>> {
 				.filter(|n| *n > 0.0)
 				.or_else(|| number_from_title(&title));
 			Chapter {
-				url: Some(format!("{BASE_URL}/reader/{manga_id}/{id}")),
+				url: Some(format!("{}/reader/{manga_id}/{id}", base_url())),
 				key: format!("{manga_id}/{id}"),
 				title: (!title.is_empty()).then_some(title),
 				chapter_number: number,
@@ -403,6 +403,12 @@ pub fn parse_pages(html: &str) -> Result<Vec<Page>> {
 	}
 
 	let setting: Option<String> = defaults_get("imageHost");
+	// "auto" follows the mirror: the Russian mirror uses the Russian image host.
+	let setting = match setting.as_deref() {
+		Some("img") | Some("rus") => setting,
+		_ if is_ru_mirror() => Some("rus".into()),
+		_ => setting,
+	};
 	let host = match setting.as_deref() {
 		Some("rus") => data
 			.host_ru

@@ -20,8 +20,26 @@ use aidoku::{
 
 use net::Client;
 
-pub const BASE_URL: &str = "https://com-x.life";
-pub const HOST: &str = "com-x.life";
+pub const MAIN_URL: &str = "https://com-x.life";
+pub const RU_URL: &str = "https://ru.com-x.life";
+
+/// Site address picked in the "Base URL" setting (allowsBaseUrlSelect, key "url").
+pub fn base_url() -> String {
+	aidoku::imports::defaults::defaults_get::<String>("url")
+		.map(|url| String::from(url.trim_end_matches('/')))
+		.filter(|url| url == MAIN_URL || url == RU_URL)
+		.unwrap_or_else(|| MAIN_URL.into())
+}
+
+/// True when the Russian mirror ru.com-x.life is selected.
+pub fn is_ru_mirror() -> bool {
+	base_url() == RU_URL
+}
+
+/// Host of the selected mirror, e.g. "com-x.life".
+pub fn host() -> String {
+	String::from(base_url().trim_start_matches("https://"))
+}
 
 /// Sort options in the same order as res/filters.json.
 const SORT_VALUES: [&str; 6] = ["date", "editdate", "rating", "news_read", "comm_num", "ltitle"];
@@ -46,7 +64,7 @@ impl Source for ComX {
 	) -> Result<MangaPageResult> {
 		if let Some(query) = query.as_deref().map(str::trim).filter(|q| !q.is_empty()) {
 			let url = format!(
-				"{BASE_URL}/search/{}/page/{page}/",
+				"{}/search/{}/page/{page}/", base_url(),
 				encode_uri_component(query)
 			);
 			let html = self.client.get_html(&url)?;
@@ -99,7 +117,7 @@ impl Source for ComX {
 		}
 
 		// The site redirects to /comix-read/ in a loop without the year segments.
-		let mut url = format!("{BASE_URL}/ComicList/");
+		let mut url = format!("{}/ComicList/", base_url());
 		for segment in segments {
 			url.push_str(&segment);
 			url.push('/');
@@ -137,7 +155,7 @@ impl Source for ComX {
 	}
 
 	fn get_page_list(&self, _manga: Manga, chapter: Chapter) -> Result<Vec<Page>> {
-		let url = format!("{BASE_URL}/reader/{}", chapter.key);
+		let url = format!("{}/reader/{}", base_url(), chapter.key);
 		let response = self.client.get(&url)?;
 		if response
 			.get_url()
@@ -160,7 +178,7 @@ impl ListingProvider for ComX {
 			"new" => "date",
 			_ => "rating",
 		};
-		let mut url = format!("{BASE_URL}/comix-read/");
+		let mut url = format!("{}/comix-read/", base_url());
 		if page > 1 {
 			url.push_str(&format!("page/{page}/"));
 		}
@@ -174,7 +192,7 @@ impl ListingProvider for ComX {
 
 impl DynamicFilters for ComX {
 	fn get_dynamic_filters(&self) -> Result<Vec<Filter>> {
-		let html = self.client.get_string(&format!("{BASE_URL}/comix-read/"))?;
+		let html = self.client.get_string(&format!("{}/comix-read/", base_url()))?;
 		let groups = parser::parse_xfilter(&html)?;
 		let mut filters = Vec::new();
 		for (id, title) in [
@@ -236,7 +254,7 @@ impl DeepLinkHandler for ComX {
 			if !is_digits(manga_id) || !is_digits(chapter_id) {
 				return Ok(None);
 			}
-			let reader_url = format!("{BASE_URL}{path}");
+			let reader_url = format!("{}{path}", base_url());
 			let Some(manga_key) = self.client.find_manga_path(&reader_url, manga_id)? else {
 				return Ok(None);
 			};
@@ -265,8 +283,8 @@ impl WebLoginHandler for ComX {
 		let has = |name: &str| cookies.get(name).is_some_and(|v| !v.is_empty() && v != "0");
 		match key.as_str() {
 			// DLE keeps the session in dle_user_id + dle_password.
-			"login" => Ok(has("dle_user_id") && has("dle_password")),
-			"verify" => Ok(has(net::TRUST_COOKIE)),
+			"login" | "login_ru" => Ok(has("dle_user_id") && has("dle_password")),
+			"verify" | "verify_ru" => Ok(has(net::TRUST_COOKIE)),
 			_ => Ok(false),
 		}
 	}
@@ -277,7 +295,7 @@ pub fn manga_url(key: &str) -> String {
 	if key.starts_with("http") {
 		key.to_string()
 	} else {
-		format!("{BASE_URL}{key}")
+		format!("{}{key}", base_url())
 	}
 }
 
@@ -290,7 +308,7 @@ fn path_of(url: &str) -> Option<&str> {
 		Some(i) => (&rest[..i], &rest[i..]),
 		None => (rest, "/"),
 	};
-	if host == HOST || host.ends_with(".com-x.life") {
+	if host == "com-x.life" || host.ends_with(".com-x.life") {
 		Some(path.split(['#', '?']).next().unwrap_or(path))
 	} else {
 		None

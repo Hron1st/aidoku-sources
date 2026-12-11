@@ -8,12 +8,27 @@
 				"method": "web",
 				"key": "verify",
 				"url": "https://com-x.life/",
-				"title": "Пройти проверку COM-X",
-				"logoutTitle": "Пройти проверку заново",
-				"refreshes": ["content", "listings"]
+				"title": "Пройти проверку com-x.life",
+				"logoutTitle": "Пройти проверку com-x.life заново",
+				"refreshes": [
+					"content",
+					"listings"
+				]
+			},
+			{
+				"type": "login",
+				"method": "web",
+				"key": "verify_ru",
+				"url": "https://ru.com-x.life/",
+				"title": "Пройти проверку ru.com-x.life",
+				"logoutTitle": "Пройти проверку ru.com-x.life заново",
+				"refreshes": [
+					"content",
+					"listings"
+				]
 			}
 		],
-		"footer": "COM-X проверяет браузер перед показом страниц. Источник проходит проверку сам через скрытый WebView. Если каталог не грузится, нажми кнопку и дождись открытия главной страницы сайта."
+		"footer": "COM-X проверяет браузер перед показом страниц. Источник проходит проверку сам через скрытый WebView. Если каталог не грузится, нажми кнопку для адреса, выбранного в пункте Base URL, и дождись главной страницы сайта."
 	},
 	{
 		"type": "group",
@@ -24,13 +39,29 @@
 				"method": "web",
 				"key": "login",
 				"url": "https://com-x.life/",
-				"title": "Войти в аккаунт COM-X",
-				"logoutTitle": "Выйти из аккаунта",
+				"title": "Войти через com-x.life",
+				"logoutTitle": "Выйти (com-x.life)",
 				"clearCookiesOnLogOut": true,
-				"refreshes": ["content", "listings"]
+				"refreshes": [
+					"content",
+					"listings"
+				]
+			},
+			{
+				"type": "login",
+				"method": "web",
+				"key": "login_ru",
+				"url": "https://ru.com-x.life/",
+				"title": "Войти через ru.com-x.life",
+				"logoutTitle": "Выйти (ru.com-x.life)",
+				"clearCookiesOnLogOut": true,
+				"refreshes": [
+					"content",
+					"listings"
+				]
 			}
 		],
-		"footer": "Вход нужен для глав, которые сайт показывает только авторизованным. Войди через форму сайта. Окно закроется само после входа. Пароль не сохраняется в источнике."
+		"footer": "Вход нужен для глав, которые сайт показывает только авторизованным. Входи через тот адрес, который выбран в пункте Base URL. Окно закроется само после входа. Пароль не сохраняется в источнике."
 	},
 	{
 		"type": "group",
@@ -40,11 +71,19 @@
 				"type": "select",
 				"key": "imageHost",
 				"title": "Сервер картинок",
-				"values": ["auto", "img", "rus"],
-				"titles": ["Автоматически", "Глобальный", "Россия"],
+				"values": [
+					"auto",
+					"img",
+					"rus"
+				],
+				"titles": [
+					"Автоматически",
+					"Глобальный",
+					"Россия"
+				],
 				"default": "auto"
 			}
 		],
-		"footer": "Если страницы глав не загружаются, смени сервер картинок."
+		"footer": "«Автоматически»: для ru.com-x.life берётся российский сервер, для com-x.life глобальный. Если страницы глав не загружаются, выбери сервер вручную."
 	}
 ]

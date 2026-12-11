@@ -6,7 +6,7 @@
 //! WebKit on the device), waits for the site to set the cookie, then sends the
 //! cookie and the WebView user agent with its own requests.
 
-use crate::{BASE_URL, HOST};
+use crate::{RU_URL, MAIN_URL, base_url, host, is_ru_mirror};
 use aidoku::{
 	AidokuError, HashMap, Result,
 	alloc::{String, Vec, string::ToString},
@@ -23,7 +23,7 @@ use core::cell::RefCell;
 
 pub const TRUST_COOKIE: &str = "__guard_trust";
 const SOLVE_TIMEOUT_SECONDS: i64 = 30;
-const CHECK_FAILED: &str = "COM-X не пропустил проверку браузера. Открой настройки источника и нажми «Пройти проверку COM-X».";
+const CHECK_FAILED: &str = "COM-X не пропустил проверку браузера. Открой настройки источника и нажми «Пройти проверку COM-X» для выбранного адреса.";
 
 pub struct Client {
 	web_view: RefCell<Option<WebView>>,
@@ -52,7 +52,7 @@ impl Client {
 			return Some(ua.clone());
 		}
 		let ua = self.with_web_view(|wv| {
-			let _ = wv.load_html_blocking("<html><body></body></html>", Some(BASE_URL));
+			let _ = wv.load_html_blocking("<html><body></body></html>", Some(&base_url()));
 			wv.eval("navigator.userAgent").ok()
 		})?;
 		if ua.is_empty() {
@@ -66,7 +66,12 @@ impl Client {
 	fn cookies(&self) -> HashMap<String, String> {
 		let mut map = HashMap::new();
 		// The app saves cookies of a web login under "<key>.keys" / "<key>.values".
-		for key in ["verify", "login"] {
+		let keys = if is_ru_mirror() {
+			["verify_ru", "login_ru"]
+		} else {
+			["verify", "login"]
+		};
+		for key in keys {
 			let names: Option<Vec<String>> = defaults_get(&format!("{key}.keys"));
 			let values: Option<Vec<String>> = defaults_get(&format!("{key}.values"));
 			if let (Some(names), Some(values)) = (names, values) {
@@ -76,9 +81,9 @@ impl Client {
 			}
 		}
 		let live = self.with_web_view(|wv| wv.get_cookies().unwrap_or_default());
+		let host = host();
 		for cookie in live {
-			let domain = cookie.domain.trim_start_matches('.');
-			if domain == HOST {
+			if cookie_matches(&cookie.domain, &host) {
 				map.insert(cookie.name, cookie.value);
 			}
 		}
@@ -107,7 +112,7 @@ impl Client {
 				.join("; ");
 			request.set_header("Cookie", &header);
 		}
-		request.set_header("Referer", &format!("{BASE_URL}/"));
+		request.set_header("Referer", &format!("{}/", base_url()));
 		request.set_header(
 			"Accept",
 			"text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
@@ -189,7 +194,7 @@ impl Client {
 					.body(body.as_bytes()))
 			},
 			// A POST cannot be replayed in the WebView: pass the check on the main page.
-			&format!("{BASE_URL}/"),
+			&format!("{}/", base_url()),
 		)?;
 		Ok(Html::parse_with_url(response.get_data()?, url)?)
 	}
@@ -199,7 +204,7 @@ impl Client {
 		if let Some(ua) = self.user_agent() {
 			request.set_header("User-Agent", &ua);
 		}
-		request.set_header("Referer", &format!("{BASE_URL}/"));
+		request.set_header("Referer", &format!("{}/", base_url()));
 		request.set_header("Accept", "image/avif,image/webp,image/*,*/*;q=0.8");
 		Ok(request)
 	}
@@ -214,8 +219,8 @@ impl Client {
 					continue;
 				};
 				let path = href
-					.strip_prefix(BASE_URL)
-					.or_else(|| href.strip_prefix("https://ru.com-x.life"))
+					.strip_prefix(MAIN_URL)
+					.or_else(|| href.strip_prefix(RU_URL))
 					.unwrap_or(&href);
 				if path.starts_with(&prefix) && path.ends_with(".html") {
 					return Ok(Some(path.to_string()));
@@ -223,6 +228,14 @@ impl Client {
 			}
 		}
 		Ok(None)
+	}
+}
+
+/// Cookie domain rules: "host" matches only itself, ".domain" also matches subdomains.
+fn cookie_matches(domain: &str, host: &str) -> bool {
+	match domain.strip_prefix('.') {
+		Some(parent) => host == parent || host.ends_with(&format!(".{parent}")),
+		None => host == domain,
 	}
 }
 
@@ -237,5 +250,27 @@ fn check_status(response: &Response) -> Result<()> {
 			"COM-X: ошибка сервера ({code}). Попробуй позже."
 		))),
 		code => Err(AidokuError::message(format!("COM-X: ошибка HTTP {code}."))),
+	}
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+	use aidoku_test::aidoku_test;
+
+	#[aidoku_test]
+	fn cookie_domains() {
+		assert!(cookie_matches("com-x.life", "com-x.life"));
+		assert!(!cookie_matches("com-x.life", "ru.com-x.life"));
+		assert!(cookie_matches(".com-x.life", "ru.com-x.life"));
+		assert!(cookie_matches(".com-x.life", "com-x.life"));
+		assert!(!cookie_matches("ru.com-x.life", "com-x.life"));
+	}
+
+	#[aidoku_test]
+	fn default_mirror() {
+		assert_eq!(base_url(), "https://com-x.life");
+		assert_eq!(host(), "com-x.life");
+		assert!(!is_ru_mirror());
 	}
 }

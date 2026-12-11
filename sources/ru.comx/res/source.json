@@ -2,20 +2,39 @@
 	"info": {
 		"id": "ru.comx",
 		"name": "COM-X",
-		"altNames": ["Com-X", "ComX", "Комикс"],
-		"version": 1,
-		"urls": ["https://com-x.life", "https://ru.com-x.life"],
+		"altNames": [
+			"Com-X",
+			"ComX",
+			"Комикс"
+		],
+		"version": 2,
+		"urls": [
+			"https://com-x.life",
+			"https://ru.com-x.life"
+		],
 		"contentRating": 1,
-		"languages": ["ru"],
+		"languages": [
+			"ru"
+		],
 		"minAppVersion": "0.9.0"
 	},
 	"listings": [
-		{ "id": "popular", "name": "Популярное" },
-		{ "id": "updated", "name": "Обновления" },
-		{ "id": "new", "name": "Новинки" }
+		{
+			"id": "popular",
+			"name": "Популярное"
+		},
+		{
+			"id": "updated",
+			"name": "Обновления"
+		},
+		{
+			"id": "new",
+			"name": "Новинки"
+		}
 	],
 	"config": {
 		"hidesFiltersWhileSearching": true,
-		"maximumParallelRequests": 3
+		"maximumParallelRequests": 3,
+		"allowsBaseUrlSelect": true
 	}
 }
