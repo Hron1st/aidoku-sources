@@ -245,7 +245,19 @@ pub fn handle_web_login(cookies: HashMap<String, String>) -> Result<bool> {
 		}
 	}
 
-	set_auth_hint("Токен не найден. Завершите вход на сайте и закройте окно.");
+	// Show only cookie names, never values: they help to see what the site set.
+	let mut names: Vec<&str> = cookies.keys().map(String::as_str).collect();
+	names.sort_unstable();
+	let names = if names.is_empty() {
+		String::from("нет")
+	} else {
+		names.join(", ")
+	};
+	set_auth_hint(&format!(
+		"Токен не найден. Войди на сайте до конца и только потом закрой окно. \
+		Если не помогает, скопируй токен вручную (инструкция в README). \
+		Cookies от сайта: {names}"
+	));
 	Ok(false)
 }
 
@@ -257,7 +269,7 @@ pub fn apply_token_from_settings() -> Result<bool> {
 	if try_adopt_token(&raw)? {
 		Ok(true)
 	} else {
-		set_auth_hint("Неверный или просроченный токен");
+		set_auth_hint("Токен не подошёл: неверный или просроченный. Скопируй его заново.");
 		Ok(false)
 	}
 }

@@ -3,12 +3,15 @@ use alloc::format;
 use alloc::string::String;
 
 const SHOW_PAID_INFO_KEY: &str = "showPaidInfo";
+const HIDE_PAID_KEY: &str = "hidePaid";
 const ENGLISH_TITLES_KEY: &str = "englishTitles";
 const ACCESS_TOKEN_SETTING_KEY: &str = "accessToken";
 
 pub const SITE_URL: &str = "https://remanga.org";
 pub const API_V1: &str = "https://api.remanga.org/api";
 pub const API_V2: &str = "https://remanga.org/api/v2";
+/// API host used by the Remanga apps (user data, bookmarks).
+pub const API_APP: &str = "https://api.remanga.org/api/v2";
 
 /// Shared UA for Remanga API and image requests.
 pub const USER_AGENT: &str = "Mozilla/5.0 (compatible; Aidoku)";
@@ -16,6 +19,11 @@ pub const USER_AGENT: &str = "Mozilla/5.0 (compatible; Aidoku)";
 /// When enabled, locked chapters show price / free-from date in the title.
 pub fn show_paid_info() -> bool {
 	defaults_get::<bool>(SHOW_PAID_INFO_KEY).unwrap_or(true)
+}
+
+/// When enabled, chapters that are paid and not bought are left out of the list.
+pub fn hide_paid() -> bool {
+	defaults_get::<bool>(HIDE_PAID_KEY).unwrap_or(false)
 }
 
 /// Prefer secondary (usually EN) title when present.

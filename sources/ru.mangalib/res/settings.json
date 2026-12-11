@@ -1,62 +1,99 @@
 [
 	{
 		"type": "group",
-		"title": "Настройки",
+		"title": "Сайт",
 		"items": [
 			{
 				"type": "text",
 				"key": "baseUrl",
-				"title": "Веб домен",
+				"title": "Адрес сайта",
 				"placeholder": "https://mangalib.me",
 				"keyboardType": 3,
 				"returnKeyType": 9,
 				"autocorrectionDisabled": true,
 				"default": "https://mangalib.me",
-				"refreshes": ["listings", "content"]
+				"refreshes": [
+					"listings",
+					"content"
+				]
 			},
 			{
 				"type": "select",
 				"key": "apiUrl",
-				"title": "Домен API",
+				"title": "Сервер API",
 				"values": [
+					"auto",
 					"https://api.cdnlibs.org",
 					"https://api2.mangalib.me",
 					"https://hapi.hentaicdn.org",
 					"https://api.imglib.info"
 				],
 				"titles": [
+					"Автоматически",
 					"Резервный (api.cdnlibs.org)",
 					"Резервный 2 (api2.mangalib.me)",
 					"Резервный 3 (hapi.hentaicdn.org)",
 					"Официальное приложение (api.imglib.info)"
 				],
-				"default": "https://api.cdnlibs.org",
-				"refreshes": ["listings", "content"]
-			},
+				"default": "auto",
+				"refreshes": [
+					"listings",
+					"content"
+				]
+			}
+		],
+		"footer": "«Автоматически»: источник сам выбирает работающий сервер API. Если сайт открывается у тебя по другому адресу, впиши его в «Адрес сайта»."
+	},
+	{
+		"type": "group",
+		"title": "Изображения",
+		"items": [
 			{
 				"type": "select",
 				"key": "imageServerUrl",
-				"title": "Сервер изображений",
-				"values": ["compress", "main", "secondary"],
-				"titles": ["Сжатия", "Первый", "Второй"],
+				"title": "Сервер картинок",
+				"values": [
+					"compress",
+					"main",
+					"secondary"
+				],
+				"titles": [
+					"Сжатые",
+					"Сервер 1",
+					"Сервер 2"
+				],
 				"default": "compress",
-				"refreshes": ["content"]
+				"refreshes": [
+					"content"
+				]
 			},
 			{
 				"type": "select",
 				"key": "coverQuality",
 				"title": "Качество обложки",
-				"values": ["thumbnail", "default", "md", "orig"],
-				"titles": ["Миниатюра", "Стандартное", "Среднее", "Оригинал"],
+				"values": [
+					"thumbnail",
+					"default",
+					"md",
+					"orig"
+				],
+				"titles": [
+					"Миниатюра",
+					"Стандартное",
+					"Среднее",
+					"Оригинал"
+				],
 				"default": "default",
-				"refreshes": ["content"]
+				"refreshes": [
+					"content"
+				]
 			}
 		]
 	},
 	{
 		"type": "group",
 		"title": "Аккаунт",
-		"footer": "Войдите в SocialLib, чтобы получить полный доступ ко всем функциям.",
+		"footer": "Войди через SocialLib, чтобы открывать закрытые тайтлы и видеть разделы «Мои закладки» в Обзоре.",
 		"items": [
 			{
 				"type": "login",
@@ -65,8 +102,14 @@
 				"method": "web",
 				"url": "https://mangalib.me",
 				"title": "Войти через SocialLib",
-				"localStorageKeys": ["auth"],
-				"refreshes": ["listings", "content"]
+				"localStorageKeys": [
+					"auth"
+				],
+				"refreshes": [
+					"listings",
+					"content"
+				],
+				"logoutTitle": "Выйти из SocialLib"
 			}
 		]
 	}

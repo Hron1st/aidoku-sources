@@ -2,32 +2,41 @@
 	{
 		"type": "group",
 		"title": "Аккаунт",
-		"footer": "Войдите на Remanga во встроенном браузере, затем закройте окно.",
+		"footer": "Нажми «Войти через remanga.org», войди на сайте и закрой окно. После входа в Обзоре появятся разделы «Мои закладки».",
 		"items": [
 			{
 				"type": "login",
 				"key": "login",
-				"title": "Войти",
+				"title": "Войти через remanga.org",
 				"method": "web",
 				"url": "https://remanga.org/",
 				"notification": "login",
-				"refreshes": ["settings", "content"]
+				"refreshes": [
+					"settings",
+					"content",
+					"listings"
+				],
+				"logoutTitle": "Выйти из remanga.org"
 			}
 		]
 	},
 	{
 		"type": "group",
 		"title": "Запасной вход",
-		"footer": "Если веб-вход не сработал — вставьте cookie token.",
+		"footer": "Если обычный вход не помог, вставь сюда значение cookie token с сайта. Как его найти, написано в инструкции на GitHub.",
 		"items": [
 			{
 				"type": "text",
 				"key": "accessToken",
 				"title": "Токен",
-				"placeholder": "без префикса Bearer",
+				"placeholder": "без слова Bearer",
 				"autocorrectionDisabled": true,
 				"notification": "token.changed",
-				"refreshes": ["settings", "content"]
+				"refreshes": [
+					"settings",
+					"content",
+					"listings"
+				]
 			}
 		]
 	},
@@ -37,17 +46,31 @@
 		"items": [
 			{
 				"type": "switch",
+				"key": "hidePaid",
+				"title": "Скрыть платные главы",
+				"subtitle": "Не показывать главы, которые не куплены на твоём аккаунте",
+				"default": false,
+				"refreshes": [
+					"content"
+				]
+			},
+			{
+				"type": "switch",
 				"key": "showPaidInfo",
 				"title": "Цена и дата бесплатной публикации",
 				"default": true,
-				"refreshes": ["content"]
+				"refreshes": [
+					"content"
+				]
 			},
 			{
 				"type": "switch",
 				"key": "englishTitles",
 				"title": "Английские названия",
 				"default": false,
-				"refreshes": ["content"]
+				"refreshes": [
+					"content"
+				]
 			}
 		]
 	}

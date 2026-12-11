@@ -186,7 +186,12 @@ impl Senkuro {
 }
 
 /// Sends a GraphQL query to the api. subdomain of `site` with the given cookies.
-pub(crate) fn graphql_request<T, V>(site: &str, cookie: &str, query: &str, variables: V) -> Result<T>
+pub(crate) fn graphql_request<T, V>(
+	site: &str,
+	cookie: &str,
+	query: &str,
+	variables: V,
+) -> Result<T>
 where
 	T: DeserializeOwned,
 	V: Serialize,

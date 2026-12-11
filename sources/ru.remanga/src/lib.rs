@@ -2,6 +2,7 @@
 extern crate alloc;
 
 mod auth;
+mod bookmarks;
 mod helpers;
 mod models;
 mod settings;
@@ -11,13 +12,13 @@ use crate::auth::{
 	refresh_account_info, stored_balance, stored_username, take_just_logged_in,
 };
 use crate::helpers::{fetch_chapters, fetch_manga_with_branches, fetch_pages, search};
-use crate::settings::{SITE_URL, USER_AGENT};
+use crate::settings::{SITE_URL, USER_AGENT, settings_access_token};
 use aidoku::imports::net::{Request, TimeUnit, set_rate_limit};
 use aidoku::imports::std::send_partial_result;
 use aidoku::{
-	Chapter, DeepLinkHandler, DeepLinkResult, DynamicSettings, FilterValue, GroupSetting, HashMap,
-	ImageRequestProvider, Manga, MangaPageResult, NotificationHandler, Page, PageContext, Result,
-	Setting, Source, WebLoginHandler,
+	Chapter, DeepLinkHandler, DeepLinkResult, DynamicListings, DynamicSettings, FilterValue,
+	GroupSetting, HashMap, ImageRequestProvider, Listing, ListingProvider, Manga, MangaPageResult,
+	NotificationHandler, Page, PageContext, Result, Setting, Source, WebLoginHandler,
 	alloc::{String, Vec, format, vec},
 	prelude::*,
 };
@@ -64,6 +65,23 @@ impl Source for Remanga {
 
 	fn get_page_list(&self, _manga: Manga, chapter: Chapter) -> Result<Vec<Page>> {
 		fetch_pages(&chapter.key)
+	}
+}
+
+impl ListingProvider for Remanga {
+	fn get_manga_list(&self, listing: Listing, page: i32) -> Result<MangaPageResult> {
+		if listing.id.starts_with(bookmarks::LISTING_PREFIX) {
+			bookmarks::bookmarks_listing(&listing.id, page)
+		} else {
+			bail!("Remanga: неизвестный раздел")
+		}
+	}
+}
+
+impl DynamicListings for Remanga {
+	fn get_dynamic_listings(&self) -> Result<Vec<Listing>> {
+		// Without a login or if the API fails, simply show no bookmark sections.
+		Ok(bookmarks::bookmark_listings().unwrap_or_default())
 	}
 }
 
@@ -116,16 +134,22 @@ impl NotificationHandler for Remanga {
 	fn handle_notification(&self, notification: String) {
 		match notification.as_str() {
 			"login" => {
-				if take_just_logged_in() || is_logged_in() {
+				if take_just_logged_in() {
+					// A web login has just succeeded.
 					let _ = refresh_account_info();
-				} else {
+				} else if is_logged_in() {
+					// The login button now works as "log out".
 					logout();
 				}
+				// Otherwise the web login failed: keep the hint that explains why.
 			}
-			"token.changed"
-				if !apply_token_from_settings().ok().unwrap_or(false) && !is_logged_in() =>
-			{
-				logout();
+			"token.changed" => {
+				let adopted = apply_token_from_settings().unwrap_or(false);
+				// The token came from settings, not from the login button.
+				take_just_logged_in();
+				if !adopted && settings_access_token().is_none() && !is_logged_in() {
+					logout();
+				}
 			}
 			_ => {}
 		}
@@ -141,7 +165,9 @@ impl DynamicSettings for Remanga {
 				None => format!("Вход выполнен: {name}"),
 			}
 		} else {
-			auth_hint().unwrap_or_else(|| "Вход не выполнен.".into())
+			auth_hint().unwrap_or_else(|| {
+				"Вход не выполнен. Нажми «Войти через remanga.org», войди на сайте и закрой окно.".into()
+			})
 		};
 
 		Ok(vec![
@@ -159,6 +185,8 @@ impl DynamicSettings for Remanga {
 
 register_source!(
 	Remanga,
+	ListingProvider,
+	DynamicListings,
 	DeepLinkHandler,
 	ImageRequestProvider,
 	WebLoginHandler,

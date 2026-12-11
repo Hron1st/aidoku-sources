@@ -188,7 +188,15 @@ mod tests {
 		]}}"#;
 		let data: BookmarksData = serde_json::from_str(json).unwrap();
 		assert_eq!(data.user_bookmarks.edges.len(), 2);
-		let entity = data.user_bookmarks.edges.into_iter().next().unwrap().node.entity.unwrap();
+		let entity = data
+			.user_bookmarks
+			.edges
+			.into_iter()
+			.next()
+			.unwrap()
+			.node
+			.entity
+			.unwrap();
 		let manga: HomeManga = serde_json::from_value(entity).unwrap();
 		let manga = Senkuro::home_manga(manga);
 		assert_eq!(manga.key, "example-title");

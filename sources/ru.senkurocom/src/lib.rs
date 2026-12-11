@@ -1,13 +1,15 @@
 #![no_std]
 
 mod bookmarks;
+mod filters;
 mod graphql;
 mod helpers;
 mod models;
 
 use aidoku::{
-	Chapter, DeepLinkHandler, DeepLinkResult, FilterValue, Home, HomeLayout, Listing,
-	ListingProvider, Manga, MangaPageResult, Page, PageContent, Result, Source, WebLoginHandler,
+	Chapter, DeepLinkHandler, DeepLinkResult, DynamicFilters, Filter, FilterValue, Home,
+	HomeLayout, Listing, ListingProvider, Manga, MangaPageResult, Page, PageContent, Result,
+	Source, WebLoginHandler,
 	alloc::{String, Vec},
 	imports::std::send_partial_result,
 	prelude::*,
@@ -19,7 +21,8 @@ use crate::graphql::{
 	SearchVariables, SlugVariables,
 };
 use crate::models::{
-	ChapterConnection, ChaptersData, HomeMangasData, MangaData, MangaInfo, ReaderData, SearchData,
+	Branch, ChapterConnection, ChaptersData, HomeMangasData, MangaData, MangaInfo, ReaderData,
+	SearchData,
 };
 
 const DEFAULT_BASE_URL: &str = "https://senkuro.com";
@@ -32,6 +35,7 @@ pub(crate) fn base_url() -> String {
 		.unwrap_or_else(|| DEFAULT_BASE_URL.into())
 }
 
+#[cfg(test)]
 /// GraphQL endpoint on the api. subdomain of the chosen site.
 pub(crate) fn api_url() -> String {
 	api_url_for(&base_url())
@@ -47,7 +51,11 @@ const AUTH_KEY_ME: &str = "senkuro_login_me";
 
 /// Login key of the domain chosen in settings.
 pub(crate) fn auth_key() -> &'static str {
-	if base_url() == "https://senkuro.me" { AUTH_KEY_ME } else { AUTH_KEY }
+	if base_url() == "https://senkuro.me" {
+		AUTH_KEY_ME
+	} else {
+		AUTH_KEY
+	}
 }
 
 fn site_for_auth_key(key: &str) -> Option<&'static str> {
@@ -102,14 +110,33 @@ impl Senkuro {
 	}
 
 	fn chapter_list(&self, manga: &MangaInfo) -> Result<Vec<Chapter>> {
-		let branch = manga
-			.branches
-			.iter()
-			.find(|branch| branch.primary_branch)
-			.or_else(|| manga.branches.first())
-			.ok_or_else(|| error!("Senkuro: у тайтла нет ветки перевода"))?;
+		if manga.branches.is_empty() {
+			bail!("Senkuro: у тайтла нет ветки перевода");
+		}
+		// Every translation branch, the primary one first. Aidoku shows the team of
+		// each chapter and lets the reader pick a team in the chapter list.
+		let mut branches: Vec<&Branch> = manga.branches.iter().collect();
+		branches.sort_by_key(|branch| !branch.primary_branch);
 
 		let mut chapters = Vec::new();
+		for branch in branches {
+			self.branch_chapters(manga, branch, &mut chapters)?;
+		}
+		// Newest first across branches. The sort is stable: the primary branch stays first.
+		chapters.sort_by(|a, b| {
+			b.chapter_number
+				.unwrap_or(-1.0)
+				.total_cmp(&a.chapter_number.unwrap_or(-1.0))
+		});
+		Ok(chapters)
+	}
+
+	fn branch_chapters(
+		&self,
+		manga: &MangaInfo,
+		branch: &Branch,
+		chapters: &mut Vec<Chapter>,
+	) -> Result<()> {
 		let mut cursor: Option<String> = None;
 
 		loop {
@@ -167,7 +194,7 @@ impl Senkuro {
 			cursor = Some(next_cursor);
 		}
 
-		Ok(chapters)
+		Ok(())
 	}
 }
 
@@ -179,12 +206,20 @@ impl Source for Senkuro {
 	fn get_search_manga_list(
 		&self,
 		query: Option<String>,
-		_page: i32,
-		_filters: Vec<FilterValue>,
+		page: i32,
+		filters: Vec<FilterValue>,
 	) -> Result<MangaPageResult> {
-		let Some(query) = query else {
-			return Ok(MangaPageResult::default());
+		let text = query.as_deref().map(str::trim).filter(|q| !q.is_empty());
+		let Some(query) = text
+			.map(String::from)
+			.filter(|_| !filters::has_active_filters(&filters))
+		else {
+			// Filters or browsing without a query: the catalog search.
+			return self.catalog_search(text.map(String::from), page, filters);
 		};
+		if page > 1 {
+			return Ok(MangaPageResult::default());
+		}
 
 		let data: SearchData = self.graphql(
 			SEARCH_QUERY,
@@ -345,7 +380,12 @@ impl DeepLinkHandler for Senkuro {
 	fn handle_deep_link(&self, url: String) -> Result<Option<DeepLinkResult>> {
 		let Some(path) = DOMAINS
 			.iter()
-			.flat_map(|domain| [String::from(*domain), domain.replace("https://", "https://www.")])
+			.flat_map(|domain| {
+				[
+					String::from(*domain),
+					domain.replace("https://", "https://www."),
+				]
+			})
 			.find_map(|domain| url.strip_prefix(domain.as_str()).map(String::from))
 			.map(|path| String::from(path.trim_start_matches('/')))
 		else {
@@ -404,8 +444,12 @@ impl WebLoginHandler for Senkuro {
 		}
 
 		// The login is valid when the API knows the current user.
-		let data: Result<LoginViewer> =
-			graphql::graphql_request(site, &cookie_header, "query Viewer { viewer { user { id } } }", ());
+		let data: Result<LoginViewer> = graphql::graphql_request(
+			site,
+			&cookie_header,
+			"query Viewer { viewer { user { id } } }",
+			(),
+		);
 		Ok(data
 			.ok()
 			.and_then(|data| data.viewer)
@@ -443,8 +487,16 @@ mod tests {
 	}
 }
 
+impl DynamicFilters for Senkuro {
+	fn get_dynamic_filters(&self) -> Result<Vec<Filter>> {
+		// Without the label list the static filters still work.
+		Ok(self.label_filters().unwrap_or_default())
+	}
+}
+
 register_source!(
 	Senkuro,
+	DynamicFilters,
 	WebLoginHandler,
 	ListingProvider,
 	Home,
@@ -476,6 +528,11 @@ mod domain_tests {
 				_ => panic!("no deep link for {url}"),
 			}
 		}
-		assert!(source.handle_deep_link("https://example.com/manga/x".into()).unwrap().is_none());
+		assert!(
+			source
+				.handle_deep_link("https://example.com/manga/x".into())
+				.unwrap()
+				.is_none()
+		);
 	}
 }

@@ -26,14 +26,14 @@
 	},
 	{
 		"type": "group",
-		"title": "Вход",
+		"title": "Аккаунт",
 		"items": [
 			{
 				"type": "login",
 				"key": "senkuro_login",
 				"method": "web",
 				"title": "Войти через senkuro.com",
-				"logoutTitle": "Сбросить вход senkuro.com",
+				"logoutTitle": "Выйти из senkuro.com",
 				"url": "https://senkuro.com/",
 				"refreshes": [
 					"content"
@@ -44,13 +44,13 @@
 				"key": "senkuro_login_me",
 				"method": "web",
 				"title": "Войти через senkuro.me",
-				"logoutTitle": "Сбросить вход senkuro.me",
+				"logoutTitle": "Выйти из senkuro.me",
 				"url": "https://senkuro.me/",
 				"refreshes": [
 					"content"
 				]
 			}
 		],
-		"footer": "Войди через тот домен, который выбран выше. Вход нужен для защищённых глав."
+		"footer": "Входи через домен, выбранный выше. Вход нужен для защищённых глав и разделов «Мои закладки»."
 	}
 ]

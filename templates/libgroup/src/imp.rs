@@ -24,6 +24,9 @@ use crate::{
 
 use super::Params;
 
+/// Listing ids "bookmarks-<n>": the user's lists on the site (1 Читаю, 2 В планах, 3 Брошено, 4 Прочитано, 5 Любимые).
+pub const BOOKMARKS_PREFIX: &str = "bookmarks-";
+
 pub trait Impl {
 	fn new() -> Self;
 
@@ -261,6 +264,33 @@ pub trait Impl {
 				Ok(MangaPageResult {
 					entries,
 					has_next_page,
+				})
+			}
+			id if id.starts_with(BOOKMARKS_PREFIX) => {
+				// The user's lists on the site: Читаю, В планах and others.
+				if !crate::auth::is_authorized() {
+					return Err(AidokuError::message(
+						"Войди в аккаунт в настройках источника, чтобы увидеть закладки.",
+					));
+				}
+				let list_id = &id[BOOKMARKS_PREFIX.len()..];
+				let bookmark_params: Vec<(&str, &str)> = vec![
+					("page", page_str.as_str()),
+					("site_id[]", site_id_str.as_str()),
+					("bookmarks[]", list_id),
+				];
+				let url = Url::manga_search_with_params(&ctx.api_url, &bookmark_params);
+				let response = Request::get(url)?
+					.authed(&ctx)?
+					.parse_json::<MangaListResponse>()?;
+				let entries: Vec<Manga> = response
+					.data
+					.into_iter()
+					.map(|item| item.into_manga(&ctx))
+					.collect();
+				Ok(MangaPageResult {
+					entries,
+					has_next_page: response.meta.has_next_page.unwrap_or_default(),
 				})
 			}
 			_ => Err(AidokuError::message("Unknown listing")),

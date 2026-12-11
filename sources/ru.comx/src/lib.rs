@@ -5,15 +5,16 @@ mod net;
 mod parser;
 
 use aidoku::{
-	Chapter, DeepLinkHandler, DeepLinkResult, DynamicFilters, Filter, FilterValue, HashMap,
-	ImageRequestProvider, Listing, ListingProvider, Manga, MangaPageResult, MultiSelectFilter,
-	Page, PageContext, Result, Source, WebLoginHandler,
+	Chapter, DeepLinkHandler, DeepLinkResult, DynamicFilters, Filter, FilterValue, HashMap, Home,
+	HomeComponent, HomeComponentValue, HomeLayout, HomePartialResult, ImageRequestProvider, Link,
+	Listing, ListingKind, ListingProvider, Manga, MangaPageResult, MultiSelectFilter, Page,
+	PageContext, Result, Source, WebLoginHandler,
 	alloc::{String, Vec, borrow::Cow, string::ToString},
 	helpers::uri::encode_uri_component,
 	imports::{
 		html::Html,
 		net::{Request, TimeUnit, set_rate_limit},
-		std::current_date,
+		std::{current_date, send_partial_result},
 	},
 	prelude::*,
 };
@@ -42,7 +43,14 @@ pub fn host() -> String {
 }
 
 /// Sort options in the same order as res/filters.json.
-const SORT_VALUES: [&str; 6] = ["date", "editdate", "rating", "news_read", "comm_num", "ltitle"];
+const SORT_VALUES: [&str; 6] = [
+	"date",
+	"editdate",
+	"rating",
+	"news_read",
+	"comm_num",
+	"ltitle",
+];
 
 struct ComX {
 	client: Client,
@@ -64,7 +72,8 @@ impl Source for ComX {
 	) -> Result<MangaPageResult> {
 		if let Some(query) = query.as_deref().map(str::trim).filter(|q| !q.is_empty()) {
 			let url = format!(
-				"{}/search/{}/page/{page}/", base_url(),
+				"{}/search/{}/page/{page}/",
+				base_url(),
 				encode_uri_component(query)
 			);
 			let html = self.client.get_html(&url)?;
@@ -157,14 +166,12 @@ impl Source for ComX {
 	fn get_page_list(&self, _manga: Manga, chapter: Chapter) -> Result<Vec<Page>> {
 		let url = format!("{}/reader/{}", base_url(), chapter.key);
 		let response = self.client.get(&url)?;
-		if response
-			.get_url()
-			.is_some_and(|u| u.contains("/404.html"))
-		{
+		if response.get_url().is_some_and(|u| u.contains("/404.html")) {
 			bail!("Глава недоступна. Войди в аккаунт в настройках источника.");
 		}
 		let body = response.get_string()?;
-		if body.contains("Выпуск был удален по требованию правообладателя") {
+		if body.contains("Выпуск был удален по требованию правообладателя")
+		{
 			bail!("Глава удалена по требованию правообладателя.");
 		}
 		parser::parse_pages(&body)
@@ -190,9 +197,81 @@ impl ListingProvider for ComX {
 	}
 }
 
+/// Home sections: listing id, title, big carousel or not.
+const HOME_SECTIONS: [(&str, &str, bool); 3] = [
+	("popular", "Популярное", true),
+	("updated", "Обновления", false),
+	("new", "Новинки", false),
+];
+
+fn home_component(title: &str, value: HomeComponentValue) -> HomeComponent {
+	HomeComponent {
+		title: Some(title.into()),
+		subtitle: None,
+		value,
+	}
+}
+
+impl Home for ComX {
+	fn get_home(&self) -> Result<HomeLayout> {
+		// Empty sections first, so the screen appears at once and fills up as pages load.
+		let components = HOME_SECTIONS
+			.iter()
+			.map(|(_, title, big)| {
+				home_component(
+					title,
+					if *big {
+						HomeComponentValue::empty_big_scroller()
+					} else {
+						HomeComponentValue::empty_scroller()
+					},
+				)
+			})
+			.collect();
+		send_partial_result(&HomePartialResult::Layout(HomeLayout { components }));
+
+		let mut last_error = None;
+		let mut loaded = 0;
+		for (id, title, big) in HOME_SECTIONS {
+			let listing = Listing {
+				id: id.into(),
+				name: title.into(),
+				kind: ListingKind::Default,
+			};
+			let entries = match self.get_manga_list(listing.clone(), 1) {
+				Ok(result) => result.entries,
+				Err(error) => {
+					last_error = Some(error);
+					continue;
+				}
+			};
+			loaded += 1;
+			let value = if big {
+				HomeComponentValue::BigScroller {
+					entries,
+					auto_scroll_interval: Some(5.0),
+				}
+			} else {
+				HomeComponentValue::Scroller {
+					entries: entries.into_iter().map(Link::from).collect(),
+					listing: Some(listing),
+				}
+			};
+			send_partial_result(&HomePartialResult::Component(home_component(title, value)));
+		}
+
+		match last_error {
+			Some(error) if loaded == 0 => Err(error),
+			_ => Ok(HomeLayout::default()),
+		}
+	}
+}
+
 impl DynamicFilters for ComX {
 	fn get_dynamic_filters(&self) -> Result<Vec<Filter>> {
-		let html = self.client.get_string(&format!("{}/comix-read/", base_url()))?;
+		let html = self
+			.client
+			.get_string(&format!("{}/comix-read/", base_url()))?;
 		let groups = parser::parse_xfilter(&html)?;
 		let mut filters = Vec::new();
 		for (id, title) in [
@@ -235,7 +314,7 @@ impl DynamicFilters for ComX {
 
 impl ImageRequestProvider for ComX {
 	fn get_image_request(&self, url: String, _context: Option<PageContext>) -> Result<Request> {
-		Ok(self.client.image_request(&url)?)
+		self.client.image_request(&url)
 	}
 }
 
@@ -327,6 +406,7 @@ fn current_year() -> i32 {
 register_source!(
 	ComX,
 	ListingProvider,
+	Home,
 	DynamicFilters,
 	ImageRequestProvider,
 	DeepLinkHandler,

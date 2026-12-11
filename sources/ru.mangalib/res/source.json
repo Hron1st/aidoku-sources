@@ -2,11 +2,13 @@
 	"info": {
 		"id": "ru.mangalib",
 		"name": "MangaLib",
-		"version": 9,
+		"version": 10,
 		"url": "https://mangalib.me",
 		"contentRating": 1,
 		"minAppVersion": "0.7.1",
-		"languages": ["ru"]
+		"languages": [
+			"ru"
+		]
 	},
 	"listings": [
 		{
@@ -20,6 +22,26 @@
 		{
 			"id": "latest",
 			"name": "Последние обновления"
+		},
+		{
+			"id": "bookmarks-1",
+			"name": "Мои закладки: Читаю"
+		},
+		{
+			"id": "bookmarks-2",
+			"name": "Мои закладки: В планах"
+		},
+		{
+			"id": "bookmarks-3",
+			"name": "Мои закладки: Брошено"
+		},
+		{
+			"id": "bookmarks-4",
+			"name": "Мои закладки: Прочитано"
+		},
+		{
+			"id": "bookmarks-5",
+			"name": "Мои закладки: Любимые"
 		}
 	],
 	"config": {

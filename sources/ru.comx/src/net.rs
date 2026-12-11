@@ -6,7 +6,7 @@
 //! WebKit on the device), waits for the site to set the cookie, then sends the
 //! cookie and the WebView user agent with its own requests.
 
-use crate::{RU_URL, MAIN_URL, base_url, host, is_ru_mirror};
+use crate::{MAIN_URL, RU_URL, base_url, host, is_ru_mirror};
 use aidoku::{
 	AidokuError, HashMap, Result,
 	alloc::{String, Vec, string::ToString},

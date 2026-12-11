@@ -1,0 +1,50 @@
+[
+	{
+		"id": "sort",
+		"type": "sort",
+		"title": "Сортировка",
+		"canAscend": true,
+		"options": ["Популярности", "Рейтингу"],
+		"default": { "index": 0, "ascending": false }
+	},
+	{
+		"id": "type",
+		"type": "multi-select",
+		"title": "Тип",
+		"canExclude": true,
+		"options": ["Манга", "Манхва", "Маньхуа", "Комикс", "OEL-манга", "Руманга"],
+		"ids": ["MANGA", "MANHWA", "MANHUA", "COMICS", "OEL_MANGA", "RU_MANGA"]
+	},
+	{
+		"id": "format",
+		"type": "multi-select",
+		"title": "Формат",
+		"canExclude": true,
+		"options": ["Сборник", "Додзинси", "В цвете", "Сингл", "Веб", "Вебтун", "Ёнкома", "Короткое"],
+		"ids": ["DIGEST", "DOUJINSHI", "IN_COLOR", "SINGLE", "WEB", "WEBTOON", "YONKOMA", "SHORT"]
+	},
+	{
+		"id": "status",
+		"type": "multi-select",
+		"title": "Статус тайтла",
+		"canExclude": true,
+		"options": ["Анонс", "Онгоинг", "Выпущено", "Приостановлено", "Отменено"],
+		"ids": ["ANNOUNCE", "ONGOING", "FINISHED", "HIATUS", "CANCELLED"]
+	},
+	{
+		"id": "translation_status",
+		"type": "multi-select",
+		"title": "Статус перевода",
+		"canExclude": true,
+		"options": ["Переводится", "Завершён", "Заморожен", "Заброшен"],
+		"ids": ["IN_PROGRESS", "FINISHED", "FROZEN", "ABANDONED"]
+	},
+	{
+		"id": "rating",
+		"type": "multi-select",
+		"title": "Возрастное ограничение",
+		"canExclude": true,
+		"options": ["0+", "12+", "16+", "18+"],
+		"ids": ["GENERAL", "SENSITIVE", "QUESTIONABLE", "EXPLICIT"]
+	}
+]

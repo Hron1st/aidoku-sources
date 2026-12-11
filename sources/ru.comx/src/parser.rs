@@ -45,7 +45,7 @@ pub fn parse_manga_list(html: &Document) -> MangaPageResult {
 
 	let has_next_page = html
 		.select_first("div.pagination__pages")
-		.and_then(|pages| pages.children().last())
+		.and_then(|pages| pages.children().next_back())
 		.and_then(|last| last.tag_name())
 		.is_some_and(|tag| tag == "a");
 
@@ -170,7 +170,7 @@ pub fn parse_manga_details(html: &Document, manga: &mut Manga) {
 
 	let category = html
 		.select(".speedbar a")
-		.and_then(|list| list.last())
+		.and_then(|mut list| list.next_back())
 		.and_then(|a| a.text())
 		.unwrap_or_default()
 		.to_lowercase();
@@ -187,10 +187,11 @@ pub fn parse_manga_details(html: &Document, manga: &mut Manga) {
 	);
 	if let Some(list) = html.select("div.page__tags a") {
 		for tag in list {
-			if let Some(text) = tag.text() {
-				if !text.is_empty() && !tags.contains(&text) {
-					tags.push(text);
-				}
+			if let Some(text) = tag.text()
+				&& !text.is_empty()
+				&& !tags.contains(&text)
+			{
+				tags.push(text);
 			}
 		}
 	}
@@ -220,7 +221,8 @@ fn parse_status(status: Option<&str>) -> MangaStatus {
 	if lower.contains("перевод продолжается") {
 		// The original is finished, the translation is not.
 		MangaStatus::Ongoing
-	} else if lower.contains("продолжается") || lower.contains(" из ") || lower.contains("онгоинг") {
+	} else if lower.contains("продолжается") || lower.contains(" из ") || lower.contains("онгоинг")
+	{
 		MangaStatus::Ongoing
 	} else if ["заверш", "лимитка", "ван шот", "графический роман"]
 		.iter()
@@ -229,7 +231,8 @@ fn parse_status(status: Option<&str>) -> MangaStatus {
 		MangaStatus::Completed
 	} else if lower.contains("заморожен") || lower.contains("приостановлен") {
 		MangaStatus::Hiatus
-	} else if lower.contains("заброшен") || lower.contains("отменён") || lower.contains("отменен") {
+	} else if lower.contains("заброшен") || lower.contains("отменён") || lower.contains("отменен")
+	{
 		MangaStatus::Cancelled
 	} else {
 		MangaStatus::Unknown
@@ -522,9 +525,15 @@ mod tests {
 		let result = parse_manga_list(&html);
 		assert_eq!(result.entries.len(), 2);
 		let first = &result.entries[0];
-		assert_eq!(first.key, "/13693-sword-master-with-stars-zvezdnyj-master-mecha.html");
+		assert_eq!(
+			first.key,
+			"/13693-sword-master-with-stars-zvezdnyj-master-mecha.html"
+		);
 		assert_eq!(first.title, "Звёздный мастер меча");
-		assert_eq!(first.cover.as_deref(), Some("https://com-x.life/uploads/a.jpg"));
+		assert_eq!(
+			first.cover.as_deref(),
+			Some("https://com-x.life/uploads/a.jpg")
+		);
 		assert_eq!(result.entries[1].key, "/2-test.html");
 		assert!(result.has_next_page);
 	}
@@ -535,10 +544,16 @@ mod tests {
 		let mut manga = Manga::default();
 		parse_manga_details(&html, &mut manga);
 		assert_eq!(manga.title, "Звёздный мастер меча");
-		assert_eq!(manga.cover.as_deref(), Some("https://com-x.life/uploads/posts/cover.jpg"));
+		assert_eq!(
+			manga.cover.as_deref(),
+			Some("https://com-x.life/uploads/posts/cover.jpg")
+		);
 		assert_eq!(manga.status, MangaStatus::Ongoing);
 		assert_eq!(manga.viewer, Viewer::Webtoon);
-		assert_eq!(manga.authors, Some(aidoku::alloc::vec!["Иван Иванов".into()]));
+		assert_eq!(
+			manga.authors,
+			Some(aidoku::alloc::vec!["Иван Иванов".into()])
+		);
 		let tags = manga.tags.unwrap();
 		assert_eq!(tags[0], "Манхва");
 		assert!(tags.contains(&"Фэнтези".into()));

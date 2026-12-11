@@ -3,7 +3,7 @@ use crate::models::{
 	Branch, CatalogResponse, ChapterPages, ChaptersResponse, SearchResponse, TitleBranches,
 	TitleCard, TitleDetail,
 };
-use crate::settings::API_V2;
+use crate::settings::{API_V2, hide_paid};
 use aidoku::helpers::uri::{QueryParameters, encode_uri_component};
 use aidoku::imports::net::Request;
 use aidoku::imports::std::send_partial_result;
@@ -222,8 +222,13 @@ pub fn fetch_chapters(manga: &mut Manga, branches: Option<Vec<Branch>>) -> Resul
 			break;
 		}
 		let has_more = response.next.as_ref().is_some_and(|n| n.has_more());
+		let hide = hide_paid();
 		for item in batch {
-			chapters.push(item.into_chapter(&slug, label.as_deref()));
+			let chapter = item.into_chapter(&slug, label.as_deref());
+			if hide && chapter.locked {
+				continue;
+			}
+			chapters.push(chapter);
 		}
 		manga.chapters = Some(chapters.clone());
 		send_partial_result(manga);
