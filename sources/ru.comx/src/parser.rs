@@ -109,12 +109,19 @@ fn info_item(html: &Document, label: &str) -> Option<String> {
 		if !name.contains(label) {
 			continue;
 		}
+		let clean = |s: String| {
+			let s = s.trim().trim_start_matches(':').trim().to_string();
+			(!s.is_empty()).then_some(s)
+		};
 		let value = li
 			.select_first("a")
 			.and_then(|a| a.text())
-			.or_else(|| li.own_text())
-			.map(|s| s.trim().trim_start_matches(':').trim().to_string())
-			.filter(|s| !s.is_empty());
+			.and_then(clean)
+			.or_else(|| {
+				// Full item text without the label.
+				let full = li.text()?;
+				clean(full.replacen(name.as_str(), "", 1))
+			});
 		if value.is_some() {
 			return value;
 		}
