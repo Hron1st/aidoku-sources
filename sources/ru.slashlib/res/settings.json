@@ -1,0 +1,164 @@
+[
+	{
+		"type": "group",
+		"title": "Сайт",
+		"items": [
+			{
+				"type": "text",
+				"key": "baseUrl",
+				"title": "Адрес сайта",
+				"placeholder": "https://v2.shlib.life",
+				"keyboardType": 3,
+				"returnKeyType": 9,
+				"autocorrectionDisabled": true,
+				"default": "https://v2.shlib.life",
+				"refreshes": [
+					"listings",
+					"content"
+				]
+			},
+			{
+				"type": "select",
+				"key": "apiUrl",
+				"title": "Сервер API",
+				"values": [
+					"auto",
+					"https://api.cdnlibs.org",
+					"https://hapi.hentaicdn.org",
+					"https://api.imglib.info"
+				],
+				"titles": [
+					"Автоматически",
+					"Резервный (api.cdnlibs.org)",
+					"Резервный 2 (hapi.hentaicdn.org)",
+					"Официальное приложение (api.imglib.info)"
+				],
+				"default": "auto",
+				"refreshes": [
+					"listings",
+					"content"
+				]
+			}
+		],
+		"footer": "«Автоматически»: источник сам выбирает работающий сервер API. Если сайт открывается у тебя по другому адресу, впиши его в «Адрес сайта». Где открывается: Украина, не проверено. Напиши в Issue, если сайт у тебя не открывается."
+	},
+	{
+		"type": "group",
+		"title": "Изображения",
+		"items": [
+			{
+				"type": "select",
+				"key": "imageServerUrl",
+				"title": "Сервер картинок",
+				"values": [
+					"compress",
+					"main",
+					"secondary"
+				],
+				"titles": [
+					"Сжатые",
+					"Сервер 1",
+					"Сервер 2"
+				],
+				"default": "compress",
+				"refreshes": [
+					"content"
+				]
+			},
+			{
+				"type": "select",
+				"key": "coverQuality",
+				"title": "Качество обложки",
+				"values": [
+					"thumbnail",
+					"default",
+					"md",
+					"orig"
+				],
+				"titles": [
+					"Миниатюра",
+					"Стандартное",
+					"Среднее",
+					"Оригинал"
+				],
+				"default": "default",
+				"refreshes": [
+					"content"
+				]
+			}
+		]
+	},
+	{
+		"type": "group",
+		"title": "Аккаунт",
+		"footer": "Войди через SocialLib, чтобы открывать закрытые тайтлы и видеть разделы «Мои закладки» в Обзоре.",
+		"items": [
+			{
+				"type": "login",
+				"key": "login",
+				"notification": "token.changed",
+				"method": "web",
+				"url": "https://v2.shlib.life",
+				"title": "Войти через SocialLib",
+				"localStorageKeys": [
+					"auth"
+				],
+				"refreshes": [
+					"listings",
+					"content"
+				],
+				"logoutTitle": "Выйти из SocialLib"
+			}
+		]
+	},
+	{
+		"type": "group",
+		"title": "Главы",
+		"items": [
+			{
+				"type": "select",
+				"key": "translations",
+				"title": "Переводы",
+				"values": [
+					"all",
+					"primary"
+				],
+				"titles": [
+					"Все переводы",
+					"Основной перевод"
+				],
+				"default": "all",
+				"refreshes": [
+					"content"
+				]
+			}
+		],
+		"footer": "«Все переводы» показывает главы всех команд. «Основной перевод» показывает главы одной команды, у которой больше всего глав. Скорость обновления от выбора не зависит."
+	},
+	{
+		"type": "group",
+		"title": "Скорость обновления",
+		"footer": "Больше запросов в секунду ускоряет обновление библиотеки. Если появятся ошибки или тайтлы перестанут обновляться, поставь значение ниже. По умолчанию 10.",
+		"items": [
+			{
+				"type": "select",
+				"key": "rateLimit",
+				"title": "Запросов в секунду",
+				"values": [
+					"3",
+					"5",
+					"10",
+					"20"
+				],
+				"titles": [
+					"3 (медленно, надёжно)",
+					"5",
+					"10",
+					"20 (быстро, сайт может отказывать)"
+				],
+				"default": "10",
+				"notification": "rateLimit.changed"
+			}
+		]
+	}
+]

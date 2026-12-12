@@ -12,7 +12,12 @@ declare -A WATCHED=(
   [sources/ru.senkuro]=ru.senkuro.tree
   [sources/ru.mangalib]=ru.mangalib.tree
   [sources/ru.remanga]=ru.remanga.tree
+  [sources/ru.desu]=ru.desu.tree
+  [sources/ru.inkstory]=ru.inkstory.tree
+  [sources/ru.slashlib]=ru.slashlib.tree
+  [sources/ru.ranobelib]=ru.ranobelib.tree
   [templates/libgroup]=libgroup.tree
+  [templates/otakuovh]=otakuovh.tree
 )
 
 tmp="$(mktemp -d)"

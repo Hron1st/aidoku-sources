@@ -1,0 +1,47 @@
+{
+	"info": {
+		"id": "ru.ranobelib",
+		"name": "RanobeLib",
+		"version": 19,
+		"url": "https://ranobelib.me",
+		"contentRating": 1,
+		"minAppVersion": "0.7.1",
+		"languages": [
+			"ru"
+		]
+	},
+	"listings": [
+		{
+			"id": "popular",
+			"name": "Популярное"
+		},
+		{
+			"id": "currently_reading",
+			"name": "Сейчас читают"
+		},
+		{
+			"id": "latest",
+			"name": "Последние обновления"
+		},
+		{
+			"id": "bookmarks-1",
+			"name": "Мои закладки: Читаю"
+		},
+		{
+			"id": "bookmarks-2",
+			"name": "Мои закладки: В планах"
+		},
+		{
+			"id": "bookmarks-3",
+			"name": "Мои закладки: Брошено"
+		},
+		{
+			"id": "bookmarks-4",
+			"name": "Мои закладки: Прочитано"
+		},
+		{
+			"id": "bookmarks-5",
+			"name": "Мои закладки: Любимые"
+		}
+	]
+}

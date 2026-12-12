@@ -1,0 +1,14 @@
+{
+	"info": {
+		"id": "ru.desu",
+		"name": "Desu",
+		"version": 19,
+		"url": "https://desu.uno",
+		"contentRating": 2,
+		"languages": [
+			"ru"
+		],
+		"breakingChangeVersion": 5,
+		"minAppVersion": "0.7.1"
+	}
+}
