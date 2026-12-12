@@ -1,0 +1,38 @@
+{
+	"info": {
+		"id": "ru.selfmanga",
+		"name": "SelfManga",
+		"altNames": [
+			"Селфманга",
+			"СелфМанга"
+		],
+		"version": 20,
+		"urls": [
+			"https://1.selfmanga.live",
+			"https://selfmanga.live"
+		],
+		"contentRating": 0,
+		"languages": [
+			"ru"
+		],
+		"minAppVersion": "0.9.0"
+	},
+	"listings": [
+		{
+			"id": "popular",
+			"name": "Популярное"
+		},
+		{
+			"id": "updated",
+			"name": "Обновления"
+		},
+		{
+			"id": "new",
+			"name": "Новинки"
+		}
+	],
+	"config": {
+		"allowsBaseUrlSelect": true,
+		"maximumParallelRequests": 3
+	}
+}

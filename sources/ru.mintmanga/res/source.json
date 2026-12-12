@@ -1,0 +1,37 @@
+{
+	"info": {
+		"id": "ru.mintmanga",
+		"name": "MintManga",
+		"altNames": [
+			"Минтманга",
+			"МинтМанга"
+		],
+		"version": 20,
+		"urls": [
+			"https://2.mintmanga.one"
+		],
+		"contentRating": 1,
+		"languages": [
+			"ru"
+		],
+		"minAppVersion": "0.9.0"
+	},
+	"listings": [
+		{
+			"id": "popular",
+			"name": "Популярное"
+		},
+		{
+			"id": "updated",
+			"name": "Обновления"
+		},
+		{
+			"id": "new",
+			"name": "Новинки"
+		}
+	],
+	"config": {
+		"allowsBaseUrlSelect": true,
+		"maximumParallelRequests": 3
+	}
+}

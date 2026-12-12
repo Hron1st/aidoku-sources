@@ -1,0 +1,80 @@
+[
+	{
+		"type": "group",
+		"title": "Аккаунт",
+		"footer": "Вход нужен для глав, которые SelfManga показывает только участникам. Нажми «Войти через сайт», войди в аккаунт grouple и закрой окно. Пароль остаётся на сайте, источник его не видит.",
+		"items": [
+			{
+				"type": "login",
+				"key": "login",
+				"title": "Войти через сайт",
+				"method": "web",
+				"url": "https://1.selfmanga.live/internal/auth",
+				"refreshes": [
+					"content"
+				],
+				"logoutTitle": "Выйти"
+			}
+		]
+	},
+	{
+		"type": "group",
+		"title": "Сайт",
+		"footer": "Основной адрес выбирается в пункте «Базовый URL» над настройками. Если все адреса перестали открываться, впиши новое зеркало SelfManga в «Свой адрес», например без https://. Где открывается: Украина, не проверено. Напиши в Issue, если сайт у тебя не открывается.",
+		"items": [
+			{
+				"type": "text",
+				"key": "customUrl",
+				"title": "Свой адрес",
+				"placeholder": "1.selfmanga.live",
+				"keyboardType": 3,
+				"returnKeyType": 9,
+				"autocorrectionDisabled": true,
+				"refreshes": [
+					"content",
+					"listings",
+					"filters"
+				]
+			},
+			{
+				"type": "text",
+				"key": "userAgent",
+				"title": "User-Agent",
+				"placeholder": "arora",
+				"default": "arora",
+				"autocorrectionDisabled": true,
+				"refreshes": [
+					"content",
+					"listings",
+					"filters"
+				]
+			}
+		]
+	},
+	{
+		"type": "group",
+		"title": "Скорость обновления",
+		"footer": "Больше запросов в секунду ускоряет обновление библиотеки. Если появятся ошибки или тайтлы перестанут обновляться, поставь значение ниже. По умолчанию 3.",
+		"items": [
+			{
+				"type": "select",
+				"key": "rateLimit",
+				"title": "Запросов в секунду",
+				"values": [
+					"3",
+					"5",
+					"10",
+					"20"
+				],
+				"titles": [
+					"3 (медленно, надёжно)",
+					"5",
+					"10",
+					"20 (быстро, сайт может отказывать)"
+				],
+				"default": "3",
+				"notification": "rateLimit.changed"
+			}
+		]
+	}
+]

@@ -1,0 +1,39 @@
+{
+	"info": {
+		"id": "ru.readmanga",
+		"name": "ReadManga",
+		"altNames": [
+			"Ридманга",
+			"РидМанга"
+		],
+		"version": 20,
+		"urls": [
+			"https://b.zazaza.me",
+			"https://a.zazaza.me",
+			"https://readmanga.io"
+		],
+		"contentRating": 0,
+		"languages": [
+			"ru"
+		],
+		"minAppVersion": "0.9.0"
+	},
+	"listings": [
+		{
+			"id": "popular",
+			"name": "Популярное"
+		},
+		{
+			"id": "updated",
+			"name": "Обновления"
+		},
+		{
+			"id": "new",
+			"name": "Новинки"
+		}
+	],
+	"config": {
+		"allowsBaseUrlSelect": true,
+		"maximumParallelRequests": 3
+	}
+}
