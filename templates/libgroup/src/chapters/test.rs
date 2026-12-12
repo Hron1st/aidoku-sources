@@ -95,3 +95,33 @@ fn clear_removes_all_entries() {
 	cache.clear();
 	assert!(cache.cache.read().is_empty());
 }
+
+#[aidoku_test]
+fn keep_primary_branch_leaves_largest_team() {
+	use crate::models::chapter::LibGroupChapterBranch;
+	let branch = |id: i32, branch_id: i32| LibGroupChapterBranch {
+		id,
+		branch_id: Some(branch_id),
+		..Default::default()
+	};
+	let mut items = vec![make_item("1"), make_item("2"), make_item("3")];
+	items[0].branches = vec![branch(10, 1), branch(11, 2)];
+	items[1].branches = vec![branch(20, 1)];
+	items[2].branches = vec![branch(31, 2), branch(30, 1)];
+	LibGroupChapterListItem::keep_primary_branch(&mut items);
+	assert_eq!(items.len(), 3);
+	assert!(
+		items
+			.iter()
+			.all(|item| item.branches.len() == 1 && item.branches[0].branch_id == Some(1))
+	);
+
+	let mut items = vec![make_item("1"), make_item("2")];
+	items[0].branches = vec![branch(10, 1)];
+	items[1].branches = vec![branch(20, 2), branch(21, 2)];
+	items[1].branches.truncate(1);
+	items.push(make_item("3"));
+	items[2].branches = vec![branch(30, 2)];
+	LibGroupChapterListItem::keep_primary_branch(&mut items);
+	assert_eq!(items.len(), 2);
+}

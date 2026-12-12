@@ -226,6 +226,27 @@ impl LibGroupChapterListItem {
 			.collect()
 	}
 
+	/// Keeps only the branch with the most chapters. Chapters missing from it are dropped.
+	pub fn keep_primary_branch(items: &mut Vec<Self>) {
+		let mut counts: HashMap<Option<i32>, usize> = HashMap::new();
+		for item in items.iter() {
+			for branch in &item.branches {
+				*counts.entry(branch.branch_id).or_default() += 1;
+			}
+		}
+		let Some(primary) = counts
+			.into_iter()
+			.max_by(|a, b| a.1.cmp(&b.1).then_with(|| b.0.cmp(&a.0)))
+			.map(|(id, _)| id)
+		else {
+			return;
+		};
+		for item in items.iter_mut() {
+			item.branches.retain(|branch| branch.branch_id == primary);
+		}
+		items.retain(|item| !item.branches.is_empty());
+	}
+
 	pub fn flatten_chapters(
 		items: Vec<Self>,
 		base_url: &str,

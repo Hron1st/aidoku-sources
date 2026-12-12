@@ -46,3 +46,8 @@ pub fn media_url(path: &str) -> String {
 		format!("{SITE_URL}/{path}")
 	}
 }
+
+/// Setting «Переводы»: "all" loads every team, otherwise only the main one.
+pub fn all_translations() -> bool {
+	defaults_get::<String>("translations").as_deref() == Some("all")
+}

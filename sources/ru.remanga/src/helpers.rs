@@ -3,11 +3,11 @@ use crate::models::{
 	Branch, CatalogResponse, ChapterPages, ChaptersResponse, SearchResponse, TitleBranches,
 	TitleCard, TitleDetail,
 };
-use crate::settings::{API_V2, hide_paid};
+use crate::settings::{API_V2, all_translations, hide_paid};
 use aidoku::helpers::uri::{QueryParameters, encode_uri_component};
 use aidoku::imports::net::Request;
 use aidoku::imports::std::send_partial_result;
-use aidoku::{FilterValue, Manga, MangaPageResult, Page, PageContent, Result, prelude::*};
+use aidoku::{Chapter, FilterValue, Manga, MangaPageResult, Page, PageContent, Result, prelude::*};
 use alloc::{format, string::String, string::ToString, vec::Vec};
 
 const PAGE_SIZE: i32 = 30;
@@ -175,20 +175,25 @@ fn fetch_branches(slug: &str) -> Result<Vec<Branch>> {
 	Ok(branches)
 }
 
-fn select_primary_branch(mut branches: Vec<Branch>) -> Result<Branch> {
+/// Branches to load: the main one (most chapters) first, the rest only when the
+/// «Переводы» setting asks for all of them.
+fn select_branches(mut branches: Vec<Branch>) -> Result<Vec<Branch>> {
 	branches.sort_by(|a, b| {
 		b.count_chapters
 			.unwrap_or(0)
 			.cmp(&a.count_chapters.unwrap_or(0))
 			.then_with(|| b.id.cmp(&a.id))
 	});
-	branches
-		.into_iter()
-		.next()
-		.ok_or_else(|| error!("У тайтла нет веток перевода"))
+	if branches.is_empty() {
+		bail!("У тайтла нет веток перевода");
+	}
+	if !all_translations() {
+		branches.truncate(1);
+	}
+	Ok(branches)
 }
 
-/// Fetches chapters for the primary branch into `manga.chapters`.
+/// Fetches chapters of the selected branches into `manga.chapters`.
 ///
 /// `branches` may come from a prior title details call to skip an extra request.
 /// Progress is pushed via `send_partial_result` after each page.
@@ -198,13 +203,37 @@ pub fn fetch_chapters(manga: &mut Manga, branches: Option<Vec<Branch>>) -> Resul
 		Some(b) if !b.is_empty() => b,
 		_ => fetch_branches(&slug)?,
 	};
-	let branch = select_primary_branch(branches)?;
+	let branches = select_branches(branches)?;
+	let several = branches.len() > 1;
+
+	let mut chapters = Vec::new();
+	for branch in branches {
+		fetch_branch_chapters(manga, &slug, branch, &mut chapters)?;
+	}
+	if several {
+		// Newest first across teams. The sort is stable: the main team stays first.
+		chapters.sort_by(|a, b| {
+			b.chapter_number
+				.unwrap_or(-1.0)
+				.total_cmp(&a.chapter_number.unwrap_or(-1.0))
+		});
+	}
+
+	manga.chapters = Some(chapters);
+	Ok(())
+}
+
+fn fetch_branch_chapters(
+	manga: &mut Manga,
+	slug: &str,
+	branch: Branch,
+	chapters: &mut Vec<Chapter>,
+) -> Result<()> {
 	let label = branch
 		.publishers
 		.and_then(|p| p.into_iter().next())
 		.and_then(|p| p.name);
 
-	let mut chapters = Vec::new();
 	let mut page = 1;
 	loop {
 		let mut params = QueryParameters::new();
@@ -224,7 +253,7 @@ pub fn fetch_chapters(manga: &mut Manga, branches: Option<Vec<Branch>>) -> Resul
 		let has_more = response.next.as_ref().is_some_and(|n| n.has_more());
 		let hide = hide_paid();
 		for item in batch {
-			let chapter = item.into_chapter(&slug, label.as_deref());
+			let chapter = item.into_chapter(slug, label.as_deref());
 			if hide && chapter.locked {
 				continue;
 			}
@@ -240,8 +269,6 @@ pub fn fetch_chapters(manga: &mut Manga, branches: Option<Vec<Branch>>) -> Resul
 			break;
 		}
 	}
-
-	manga.chapters = Some(chapters);
 	Ok(())
 }
 

@@ -117,11 +117,15 @@ pub trait Impl {
 		if needs_chapters {
 			let chapters_url = Url::manga_chapters(ctx.api_url.as_str(), &slug_url);
 
+			let mut items = Request::get(chapters_url)?
+				.authed(&ctx)?
+				.parse_json::<ChaptersResponse>()?
+				.data;
+			if crate::settings::only_primary_translation() {
+				LibGroupChapterListItem::keep_primary_branch(&mut items);
+			}
 			let chapters = LibGroupChapterListItem::flatten_chapters(
-				Request::get(chapters_url)?
-					.authed(&ctx)?
-					.parse_json::<ChaptersResponse>()?
-					.data,
+				items,
 				ctx.base_url.as_str(),
 				&slug_url,
 				&user_id,

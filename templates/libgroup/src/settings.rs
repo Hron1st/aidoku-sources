@@ -104,3 +104,8 @@ pub fn apply_rate_limit() {
 		aidoku::imports::net::TimeUnit::Seconds,
 	);
 }
+
+/// Setting «Переводы»: "primary" keeps only the team with the most chapters.
+pub fn only_primary_translation() -> bool {
+	defaults_get::<String>("translations").as_deref() == Some("primary")
+}

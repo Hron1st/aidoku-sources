@@ -28,11 +28,9 @@ use crate::models::{
 /// Default requests per second to the Senkuro API.
 const DEFAULT_RATE_LIMIT: i32 = 5;
 
-/// Setting key: load chapters of the main translation only.
-const ONLY_PRIMARY_BRANCH_KEY: &str = "onlyPrimaryBranch";
-
+/// Setting «Переводы»: "all" loads every team, "primary" only the main one.
 fn only_primary_branch() -> bool {
-	aidoku::imports::defaults::defaults_get::<bool>(ONLY_PRIMARY_BRANCH_KEY).unwrap_or(false)
+	aidoku::imports::defaults::defaults_get::<String>("translations").as_deref() == Some("primary")
 }
 
 /// Setting key for the request rate limit.
