@@ -1,0 +1,84 @@
+[
+	{
+		"id": "sort",
+		"type": "sort",
+		"title": "Сортировка",
+		"canAscend": false,
+		"options": [
+			"По подписчикам",
+			"По обновлениям",
+			"По числу выпусков",
+			"По алфавиту"
+		],
+		"default": {
+			"index": 0,
+			"ascending": false
+		}
+	},
+	{
+		"id": "section",
+		"type": "select",
+		"title": "Раздел",
+		"options": [
+			"Каталог",
+			"Рекомендуемые",
+			"Песочница"
+		],
+		"ids": [
+			"comics",
+			"featured",
+			"sandbox"
+		]
+	},
+	{
+		"id": "type",
+		"type": "select",
+		"title": "Тип",
+		"options": [
+			"Все",
+			"Оригинальные",
+			"Переводы"
+		],
+		"ids": [
+			"0",
+			"orig",
+			"trans"
+		]
+	},
+	{
+		"id": "updatable",
+		"type": "select",
+		"title": "Публикация",
+		"options": [
+			"Все",
+			"Продолжаются",
+			"Завершены"
+		],
+		"ids": [
+			"0",
+			"yes",
+			"no"
+		]
+	},
+	{
+		"id": "subscribe",
+		"type": "select",
+		"title": "Подписка",
+		"options": [
+			"Все",
+			"В моей ленте",
+			"Кроме моей ленты"
+		],
+		"ids": [
+			"0",
+			"yes",
+			"no"
+		]
+	},
+	{
+		"id": "issues",
+		"type": "text",
+		"title": "Минимум выпусков",
+		"placeholder": "2"
+	}
+]

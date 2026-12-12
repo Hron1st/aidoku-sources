@@ -1,0 +1,109 @@
+[
+	{
+		"id": "sort",
+		"type": "sort",
+		"title": "Сортировка",
+		"canAscend": true,
+		"options": [
+			"По обновлениям",
+			"По лайкам",
+			"Новинки",
+			"По просмотрам",
+			"По алфавиту"
+		],
+		"default": {
+			"index": 0,
+			"ascending": false
+		}
+	},
+	{
+		"id": "types",
+		"type": "multi-select",
+		"title": "Тип",
+		"options": [
+			"Манга",
+			"Манхва",
+			"Маньхуа",
+			"Комикс",
+			"Рукопись"
+		],
+		"ids": [
+			"manga",
+			"manhwa",
+			"manhua",
+			"comic",
+			"manuscript"
+		]
+	},
+	{
+		"id": "statuses",
+		"type": "multi-select",
+		"title": "Статус тайтла",
+		"options": [
+			"Онгоинг",
+			"Завершено",
+			"Перерыв",
+			"Отменено",
+			"Заброшено",
+			"Анонсировано",
+			"Неизвестно"
+		],
+		"ids": [
+			"ongoing",
+			"completed",
+			"hiatus",
+			"cancelled",
+			"abandoned",
+			"announced",
+			"unknown"
+		]
+	},
+	{
+		"id": "translation",
+		"type": "multi-select",
+		"title": "Статус перевода",
+		"options": [
+			"Онгоинг",
+			"Завершено",
+			"Перерыв",
+			"Отменено",
+			"Заброшено",
+			"Анонсировано",
+			"Неизвестно"
+		],
+		"ids": [
+			"ongoing",
+			"completed",
+			"hiatus",
+			"cancelled",
+			"abandoned",
+			"announced",
+			"unknown"
+		]
+	},
+	{
+		"id": "pegi",
+		"type": "multi-select",
+		"title": "Возраст",
+		"options": [
+			"3+",
+			"6+",
+			"12+",
+			"16+",
+			"18+"
+		],
+		"ids": [
+			"3+",
+			"6+",
+			"12+",
+			"16+",
+			"18+"
+		]
+	},
+	{
+		"id": "genre",
+		"type": "text",
+		"title": "Жанр",
+		"placeholder": "Например, Драма"
+	}
+]

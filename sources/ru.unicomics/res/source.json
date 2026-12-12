@@ -1,0 +1,32 @@
+{
+	"info": {
+		"id": "ru.unicomics",
+		"name": "UniComics",
+		"altNames": [
+			"Юникомикс"
+		],
+		"version": 20,
+		"urls": [
+			"https://unicomics.ru"
+		],
+		"contentRating": 0,
+		"languages": [
+			"ru"
+		],
+		"minAppVersion": "0.9.0"
+	},
+	"listings": [
+		{
+			"id": "series",
+			"name": "Серии"
+		},
+		{
+			"id": "online",
+			"name": "Все комиксы (А-Я)"
+		}
+	],
+	"config": {
+		"hidesFiltersWhileSearching": true,
+		"maximumParallelRequests": 3
+	}
+}
