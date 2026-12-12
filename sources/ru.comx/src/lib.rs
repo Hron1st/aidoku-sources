@@ -389,7 +389,8 @@ impl WebLoginHandler for ComX {
 		match key.as_str() {
 			// DLE keeps the session in dle_user_id + dle_password.
 			"login" | "login_ru" => Ok(has("dle_user_id") && has("dle_password")),
-			"verify" | "verify_ru" => Ok(has(net::TRUST_COOKIE)),
+			"verify" => Ok(self.client.check_passed(MAIN_URL, &cookies)),
+			"verify_ru" => Ok(self.client.check_passed(RU_URL, &cookies)),
 			_ => Ok(false),
 		}
 	}

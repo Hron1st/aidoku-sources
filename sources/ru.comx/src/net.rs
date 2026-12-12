@@ -1,10 +1,11 @@
 //! HTTP layer: cookies, user agent and the site's browser check (/_c).
 //!
 //! COM-X answers every page with a redirect to /_c until the browser passes a
-//! JavaScript check, which then sets the `__guard_trust` cookie. The source does
-//! not imitate that check. It opens the page in Aidoku's own WebView (real
-//! WebKit on the device), waits for the site to set the cookie, then sends the
-//! cookie and the WebView user agent with its own requests.
+//! JavaScript check. The check pauses while the page is hidden and can ask for
+//! a captcha, so it only passes in a window the reader sees. The source does
+//! not try to pass it on its own: it asks the reader to press «Пройти проверку»
+//! in the settings, then sends the cookies of that window and the WebView user
+//! agent with its own requests.
 
 use crate::{MAIN_URL, RU_URL, base_url, host, is_ru_mirror};
 use aidoku::{
@@ -15,28 +16,17 @@ use aidoku::{
 		html::{Document, Html},
 		js::WebView,
 		net::{Request, Response},
-		std::{current_date, sleep},
+		std::current_date,
 	},
 	prelude::*,
 };
 use core::cell::RefCell;
 
-pub const TRUST_COOKIE: &str = "__guard_trust";
-/// iOS slows down scripts in a hidden WebView, so the check there often never
-/// finishes. Do not keep the reader spinning for long.
-const SOLVE_TIMEOUT_SECONDS: i64 = 10;
-/// After a failed check, fail at once for this long instead of waiting again.
-/// A new trust cookie (the button in settings) ends the pause at once.
-const FAILED_PAUSE_SECONDS: i64 = 60;
-const CHECK_FAILED: &str = "COM-X просит пройти проверку браузера. Открой настройки источника и нажми «Пройти проверку» для выбранного адреса.";
+const CHECK_NEEDED: &str = "COM-X просит пройти проверку браузера. Открой настройки источника и нажми «Пройти проверку» для выбранного адреса.";
 
 pub struct Client {
 	web_view: RefCell<Option<WebView>>,
 	user_agent: RefCell<Option<String>>,
-	last_solve: RefCell<i64>,
-	last_failure: RefCell<i64>,
-	/// Trust cookie that was sent when the check failed.
-	failed_trust: RefCell<Option<String>>,
 }
 
 impl Client {
@@ -44,9 +34,6 @@ impl Client {
 		Self {
 			web_view: RefCell::new(None),
 			user_agent: RefCell::new(None),
-			last_solve: RefCell::new(0),
-			last_failure: RefCell::new(0),
-			failed_trust: RefCell::new(None),
 		}
 	}
 
@@ -56,7 +43,7 @@ impl Client {
 		f(web_view)
 	}
 
-	/// User agent of the WebView, so the trust cookie matches our requests.
+	/// User agent of the WebView, so the check cookie matches our requests.
 	fn user_agent(&self) -> Option<String> {
 		if let Some(ua) = self.user_agent.borrow().as_ref() {
 			return Some(ua.clone());
@@ -72,7 +59,7 @@ impl Client {
 		Some(ua)
 	}
 
-	/// Site cookies from the WebView store and from the login settings.
+	/// Site cookies from the login settings and from the WebView store.
 	fn cookies(&self) -> HashMap<String, String> {
 		let mut map = HashMap::new();
 		// The app saves cookies of a web login under "<key>.keys" / "<key>.values".
@@ -103,29 +90,10 @@ impl Client {
 		map
 	}
 
-	fn current_trust(&self) -> Option<String> {
-		self.cookies().remove(TRUST_COOKIE)
-	}
-
-	fn mark_failure(&self) {
-		*self.last_failure.borrow_mut() = current_date();
-		*self.failed_trust.borrow_mut() = self.current_trust();
-	}
-
-	fn has_trust_cookie(&self) -> bool {
-		self.with_web_view(|wv| {
-			wv.get_cookies()
-				.unwrap_or_default()
-				.iter()
-				.any(|c| c.name == TRUST_COOKIE && !c.value.is_empty())
-		})
-	}
-
-	fn decorate(&self, mut request: Request) -> Request {
+	fn decorate_with(&self, mut request: Request, cookies: &HashMap<String, String>) -> Request {
 		if let Some(ua) = self.user_agent() {
 			request.set_header("User-Agent", &ua);
 		}
-		let cookies = self.cookies();
 		if !cookies.is_empty() {
 			let header = cookies
 				.iter()
@@ -143,42 +111,9 @@ impl Client {
 		request
 	}
 
-	/// Opens `url` in the hidden WebView and waits until the site sets the trust cookie.
-	fn solve(&self, url: &str) -> Result<()> {
-		let now = current_date();
-		// Parallel requests can all hit the check. Do not reopen the page right after a pass.
-		if now - *self.last_solve.borrow() < 5 && self.has_trust_cookie() {
-			return Ok(());
-		}
-		// The check failed a moment ago with the same cookie: do not make every
-		// request wait again. A new cookie from settings gets a fresh try.
-		if now - *self.last_failure.borrow() < FAILED_PAUSE_SECONDS
-			&& *self.failed_trust.borrow() == self.current_trust()
-		{
-			bail!("{CHECK_FAILED}");
-		}
-
-		self.with_web_view(|wv| -> Result<()> {
-			if let Ok(cookies) = wv.get_cookies() {
-				for cookie in cookies.into_iter().filter(|c| c.name == TRUST_COOKIE) {
-					let _ = wv.delete_cookie(cookie);
-				}
-			}
-			wv.load(Request::get(url)?)?;
-			Ok(())
-		})?;
-
-		let started = current_date();
-		while current_date() - started < SOLVE_TIMEOUT_SECONDS {
-			sleep(1);
-			if self.has_trust_cookie() {
-				*self.last_solve.borrow_mut() = current_date();
-				*self.last_failure.borrow_mut() = 0;
-				return Ok(());
-			}
-		}
-		self.mark_failure();
-		bail!("{CHECK_FAILED}")
+	fn decorate(&self, request: Request) -> Request {
+		let cookies = self.cookies();
+		self.decorate_with(request, &cookies)
 	}
 
 	fn is_challenge(response: &Response) -> bool {
@@ -187,26 +122,31 @@ impl Client {
 			.is_some_and(|u| u.contains("/_c?") || u.ends_with("/_c"))
 	}
 
-	/// Sends a request, passing the browser check once if the site asks for it.
-	fn send(&self, build: impl Fn() -> Result<Request>, solve_url: &str) -> Result<Response> {
-		let response = self.decorate(build()?).send()?;
-		let response = if Self::is_challenge(&response) {
-			self.solve(solve_url)?;
-			let retry = self.decorate(build()?).send()?;
-			if Self::is_challenge(&retry) {
-				self.mark_failure();
-				bail!("{CHECK_FAILED}");
-			}
-			retry
-		} else {
-			response
-		};
+	/// Sends a request. If the site asks for the browser check, fails at once
+	/// with a hint instead of waiting.
+	fn send(&self, request: Request) -> Result<Response> {
+		let response = self.decorate(request).send()?;
+		if Self::is_challenge(&response) {
+			bail!("{CHECK_NEEDED}");
+		}
 		check_status(&response)?;
 		Ok(response)
 	}
 
+	/// After «Пройти проверку»: the check counts as passed when the site opens
+	/// its main page with these cookies instead of sending us to /_c.
+	pub fn check_passed(&self, site: &str, cookies: &HashMap<String, String>) -> bool {
+		let Ok(request) = Request::get(format!("{site}/")) else {
+			return false;
+		};
+		match self.decorate_with(request, cookies).send() {
+			Ok(response) => !Self::is_challenge(&response) && response.status_code() == 200,
+			Err(_) => false,
+		}
+	}
+
 	pub fn get(&self, url: &str) -> Result<Response> {
-		self.send(|| Ok(Request::get(url)?), url)
+		self.send(Request::get(url)?)
 	}
 
 	pub fn get_string(&self, url: &str) -> Result<String> {
@@ -220,13 +160,9 @@ impl Client {
 
 	pub fn post_form_html(&self, url: &str, body: &str) -> Result<Document> {
 		let response = self.send(
-			|| {
-				Ok(Request::post(url)?
-					.header("Content-Type", "application/x-www-form-urlencoded")
-					.body(body.as_bytes()))
-			},
-			// A POST cannot be replayed in the WebView: pass the check on the main page.
-			&format!("{}/", base_url()),
+			Request::post(url)?
+				.header("Content-Type", "application/x-www-form-urlencoded")
+				.body(body.as_bytes()),
 		)?;
 		Ok(Html::parse_with_url(response.get_data()?, url)?)
 	}
