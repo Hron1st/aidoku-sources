@@ -78,3 +78,29 @@ pub fn get_image_server_url() -> String {
 pub fn get_cover_quality_url() -> String {
 	defaults_get::<String>(COVER_QUALITY_KEY).unwrap_or_else(|| DEFAULT_COVER_QUALITY.into())
 }
+
+/// Default requests per second to the API.
+const DEFAULT_RATE_LIMIT: i32 = 10;
+
+/// Setting key for the request rate limit.
+pub const RATE_LIMIT_KEY: &str = "rateLimit";
+/// Notification sent when the rate limit setting changes.
+pub const RATE_LIMIT_NOTIFICATION: &str = "rateLimit.changed";
+const RATE_LIMIT_OPTIONS: [i32; 4] = [3, 5, 10, 20];
+
+/// Requests per second from the settings. Unknown values fall back to the default.
+pub fn rate_limit_permits() -> i32 {
+	aidoku::imports::defaults::defaults_get::<String>(RATE_LIMIT_KEY)
+		.and_then(|value| value.parse::<i32>().ok())
+		.filter(|value| RATE_LIMIT_OPTIONS.contains(value))
+		.unwrap_or(DEFAULT_RATE_LIMIT)
+}
+
+/// Applies the rate limit from the settings to every request of the source.
+pub fn apply_rate_limit() {
+	aidoku::imports::net::set_rate_limit(
+		rate_limit_permits(),
+		1,
+		aidoku::imports::net::TimeUnit::Seconds,
+	);
+}

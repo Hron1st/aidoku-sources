@@ -8,13 +8,10 @@ mod models;
 
 use aidoku::{
 	Chapter, DeepLinkHandler, DeepLinkResult, DynamicFilters, Filter, FilterValue, Home,
-	HomeLayout, Listing, ListingProvider, Manga, MangaPageResult, Page, PageContent, Result,
-	Source, WebLoginHandler,
+	HomeLayout, Listing, ListingProvider, Manga, MangaPageResult, NotificationHandler, Page,
+	PageContent, Result, Source, WebLoginHandler,
 	alloc::{String, Vec},
-	imports::{
-		net::{TimeUnit, set_rate_limit},
-		std::send_partial_result,
-	},
+	imports::std::send_partial_result,
 	prelude::*,
 };
 
@@ -28,8 +25,31 @@ use crate::models::{
 	SearchData,
 };
 
-/// Requests per second to the Senkuro API.
-const RATE_LIMIT_PERMITS: i32 = 5;
+/// Default requests per second to the Senkuro API.
+const DEFAULT_RATE_LIMIT: i32 = 5;
+
+/// Setting key for the request rate limit.
+pub(crate) const RATE_LIMIT_KEY: &str = "rateLimit";
+/// Notification sent when the rate limit setting changes.
+pub(crate) const RATE_LIMIT_NOTIFICATION: &str = "rateLimit.changed";
+const RATE_LIMIT_OPTIONS: [i32; 4] = [3, 5, 10, 20];
+
+/// Requests per second from the settings. Unknown values fall back to the default.
+pub(crate) fn rate_limit_permits() -> i32 {
+	aidoku::imports::defaults::defaults_get::<String>(RATE_LIMIT_KEY)
+		.and_then(|value| value.parse::<i32>().ok())
+		.filter(|value| RATE_LIMIT_OPTIONS.contains(value))
+		.unwrap_or(DEFAULT_RATE_LIMIT)
+}
+
+/// Applies the rate limit from the settings to every request of the source.
+pub(crate) fn apply_rate_limit() {
+	aidoku::imports::net::set_rate_limit(
+		rate_limit_permits(),
+		1,
+		aidoku::imports::net::TimeUnit::Seconds,
+	);
+}
 const DEFAULT_BASE_URL: &str = "https://senkuro.com";
 const DOMAINS: [&str; 2] = ["https://senkuro.com", "https://senkuro.me"];
 
@@ -207,7 +227,7 @@ impl Source for Senkuro {
 	fn new() -> Self {
 		// Library refresh sends many requests in a row. Senkuro answers too fast
 		// bursts with errors, and Aidoku then skips the title silently.
-		set_rate_limit(RATE_LIMIT_PERMITS, 1, TimeUnit::Seconds);
+		apply_rate_limit();
 		Self
 	}
 
@@ -502,8 +522,17 @@ impl DynamicFilters for Senkuro {
 	}
 }
 
+impl NotificationHandler for Senkuro {
+	fn handle_notification(&self, notification: String) {
+		if notification == RATE_LIMIT_NOTIFICATION {
+			apply_rate_limit();
+		}
+	}
+}
+
 register_source!(
 	Senkuro,
+	NotificationHandler,
 	DynamicFilters,
 	WebLoginHandler,
 	ListingProvider,

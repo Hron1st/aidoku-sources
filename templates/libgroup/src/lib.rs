@@ -33,6 +33,7 @@ pub struct LibGroup<T: Impl> {
 
 impl<T: Impl> Source for LibGroup<T> {
 	fn new() -> Self {
+		crate::settings::apply_rate_limit();
 		let inner = T::new();
 		let params = inner.params();
 		Self { inner, params }

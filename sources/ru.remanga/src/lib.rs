@@ -13,7 +13,7 @@ use crate::auth::{
 };
 use crate::helpers::{fetch_chapters, fetch_manga_with_branches, fetch_pages, search};
 use crate::settings::{SITE_URL, USER_AGENT, settings_access_token};
-use aidoku::imports::net::{Request, TimeUnit, set_rate_limit};
+use aidoku::imports::net::Request;
 use aidoku::imports::std::send_partial_result;
 use aidoku::{
 	Chapter, DeepLinkHandler, DeepLinkResult, DynamicListings, DynamicSettings, FilterValue,
@@ -23,12 +23,37 @@ use aidoku::{
 	prelude::*,
 };
 
+/// Default requests per second to the ReManga API.
+const DEFAULT_RATE_LIMIT: i32 = 10;
+
+/// Setting key for the request rate limit.
+pub(crate) const RATE_LIMIT_KEY: &str = "rateLimit";
+/// Notification sent when the rate limit setting changes.
+pub(crate) const RATE_LIMIT_NOTIFICATION: &str = "rateLimit.changed";
+const RATE_LIMIT_OPTIONS: [i32; 4] = [3, 5, 10, 20];
+
+/// Requests per second from the settings. Unknown values fall back to the default.
+pub(crate) fn rate_limit_permits() -> i32 {
+	aidoku::imports::defaults::defaults_get::<String>(RATE_LIMIT_KEY)
+		.and_then(|value| value.parse::<i32>().ok())
+		.filter(|value| RATE_LIMIT_OPTIONS.contains(value))
+		.unwrap_or(DEFAULT_RATE_LIMIT)
+}
+
+/// Applies the rate limit from the settings to every request of the source.
+pub(crate) fn apply_rate_limit() {
+	aidoku::imports::net::set_rate_limit(
+		rate_limit_permits(),
+		1,
+		aidoku::imports::net::TimeUnit::Seconds,
+	);
+}
+
 struct Remanga;
 
 impl Source for Remanga {
 	fn new() -> Self {
-		// Enough headroom for paginated chapter lists without hammering the API.
-		set_rate_limit(8, 1, TimeUnit::Seconds);
+		apply_rate_limit();
 		Self
 	}
 
@@ -132,6 +157,10 @@ impl WebLoginHandler for Remanga {
 
 impl NotificationHandler for Remanga {
 	fn handle_notification(&self, notification: String) {
+		if notification == RATE_LIMIT_NOTIFICATION {
+			apply_rate_limit();
+			return;
+		}
 		match notification.as_str() {
 			"login" => {
 				if take_just_logged_in() {

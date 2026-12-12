@@ -22,5 +22,6 @@ register_source!(
 	Home,
 	ImageRequestProvider,
 	AlternateCoverProvider,
-	MigrationHandler
+	MigrationHandler,
+	NotificationHandler
 );

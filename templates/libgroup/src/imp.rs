@@ -365,6 +365,7 @@ pub trait Impl {
 		let ctx = Context::from_params(params);
 
 		match notification.as_str() {
+			crate::settings::RATE_LIMIT_NOTIFICATION => crate::settings::apply_rate_limit(),
 			"system.endMigration" => {
 				get_chapters_cache(None).clear();
 			}

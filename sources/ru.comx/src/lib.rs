@@ -7,19 +7,45 @@ mod parser;
 use aidoku::{
 	Chapter, DeepLinkHandler, DeepLinkResult, DynamicFilters, Filter, FilterValue, HashMap, Home,
 	HomeComponent, HomeComponentValue, HomeLayout, HomePartialResult, ImageRequestProvider, Link,
-	Listing, ListingKind, ListingProvider, Manga, MangaPageResult, MultiSelectFilter, Page,
-	PageContext, Result, Source, WebLoginHandler,
+	Listing, ListingKind, ListingProvider, Manga, MangaPageResult, MultiSelectFilter,
+	NotificationHandler, Page, PageContext, Result, Source, WebLoginHandler,
 	alloc::{String, Vec, borrow::Cow, string::ToString},
 	helpers::uri::encode_uri_component,
 	imports::{
 		html::Html,
-		net::{Request, TimeUnit, set_rate_limit},
+		net::Request,
 		std::{current_date, send_partial_result},
 	},
 	prelude::*,
 };
 
 use net::Client;
+
+/// Default requests per second. COM-X checks the browser on bursts.
+const DEFAULT_RATE_LIMIT: i32 = 3;
+
+/// Setting key for the request rate limit.
+pub(crate) const RATE_LIMIT_KEY: &str = "rateLimit";
+/// Notification sent when the rate limit setting changes.
+pub(crate) const RATE_LIMIT_NOTIFICATION: &str = "rateLimit.changed";
+const RATE_LIMIT_OPTIONS: [i32; 4] = [3, 5, 10, 20];
+
+/// Requests per second from the settings. Unknown values fall back to the default.
+pub(crate) fn rate_limit_permits() -> i32 {
+	aidoku::imports::defaults::defaults_get::<String>(RATE_LIMIT_KEY)
+		.and_then(|value| value.parse::<i32>().ok())
+		.filter(|value| RATE_LIMIT_OPTIONS.contains(value))
+		.unwrap_or(DEFAULT_RATE_LIMIT)
+}
+
+/// Applies the rate limit from the settings to every request of the source.
+pub(crate) fn apply_rate_limit() {
+	aidoku::imports::net::set_rate_limit(
+		rate_limit_permits(),
+		1,
+		aidoku::imports::net::TimeUnit::Seconds,
+	);
+}
 
 pub const MAIN_URL: &str = "https://com-x.life";
 pub const RU_URL: &str = "https://ru.com-x.life";
@@ -58,7 +84,7 @@ struct ComX {
 
 impl Source for ComX {
 	fn new() -> Self {
-		set_rate_limit(3, 1, TimeUnit::Seconds);
+		apply_rate_limit();
 		Self {
 			client: Client::new(),
 		}
@@ -403,8 +429,17 @@ fn current_year() -> i32 {
 	parser::civil_from_days(days).0
 }
 
+impl NotificationHandler for ComX {
+	fn handle_notification(&self, notification: String) {
+		if notification == RATE_LIMIT_NOTIFICATION {
+			apply_rate_limit();
+		}
+	}
+}
+
 register_source!(
 	ComX,
+	NotificationHandler,
 	ListingProvider,
 	Home,
 	DynamicFilters,
