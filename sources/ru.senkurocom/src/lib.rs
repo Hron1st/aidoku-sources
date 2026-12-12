@@ -28,6 +28,13 @@ use crate::models::{
 /// Default requests per second to the Senkuro API.
 const DEFAULT_RATE_LIMIT: i32 = 5;
 
+/// Setting key: load chapters of the main translation only.
+const ONLY_PRIMARY_BRANCH_KEY: &str = "onlyPrimaryBranch";
+
+fn only_primary_branch() -> bool {
+	aidoku::imports::defaults::defaults_get::<bool>(ONLY_PRIMARY_BRANCH_KEY).unwrap_or(false)
+}
+
 /// Setting key for the request rate limit.
 pub(crate) const RATE_LIMIT_KEY: &str = "rateLimit";
 /// Notification sent when the rate limit setting changes.
@@ -142,6 +149,10 @@ impl Senkuro {
 		// each chapter and lets the reader pick a team in the chapter list.
 		let mut branches: Vec<&Branch> = manga.branches.iter().collect();
 		branches.sort_by_key(|branch| !branch.primary_branch);
+		// Fewer requests on library refresh: one branch instead of all of them.
+		if only_primary_branch() {
+			branches.truncate(1);
+		}
 
 		let mut chapters = Vec::new();
 		for branch in branches {
