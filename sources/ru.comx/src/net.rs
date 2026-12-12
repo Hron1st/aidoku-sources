@@ -22,16 +22,21 @@ use aidoku::{
 use core::cell::RefCell;
 
 pub const TRUST_COOKIE: &str = "__guard_trust";
-const SOLVE_TIMEOUT_SECONDS: i64 = 30;
+/// iOS slows down scripts in a hidden WebView, so the check there often never
+/// finishes. Do not keep the reader spinning for long.
+const SOLVE_TIMEOUT_SECONDS: i64 = 10;
 /// After a failed check, fail at once for this long instead of waiting again.
+/// A new trust cookie (the button in settings) ends the pause at once.
 const FAILED_PAUSE_SECONDS: i64 = 60;
-const CHECK_FAILED: &str = "COM-X не пропустил проверку браузера. Открой настройки источника и нажми «Пройти проверку COM-X» для выбранного адреса.";
+const CHECK_FAILED: &str = "COM-X просит пройти проверку браузера. Открой настройки источника и нажми «Пройти проверку» для выбранного адреса.";
 
 pub struct Client {
 	web_view: RefCell<Option<WebView>>,
 	user_agent: RefCell<Option<String>>,
 	last_solve: RefCell<i64>,
 	last_failure: RefCell<i64>,
+	/// Trust cookie that was sent when the check failed.
+	failed_trust: RefCell<Option<String>>,
 }
 
 impl Client {
@@ -41,6 +46,7 @@ impl Client {
 			user_agent: RefCell::new(None),
 			last_solve: RefCell::new(0),
 			last_failure: RefCell::new(0),
+			failed_trust: RefCell::new(None),
 		}
 	}
 
@@ -86,12 +92,24 @@ impl Client {
 		}
 		let live = self.with_web_view(|wv| wv.get_cookies().unwrap_or_default());
 		let host = host();
+		let now = current_date();
 		for cookie in live {
-			if cookie_matches(&cookie.domain, &host) {
+			// An expired cookie of the WebView must not replace a fresh one from settings.
+			let expired = cookie.expires_date.is_some_and(|date| date <= now);
+			if !expired && !cookie.value.is_empty() && cookie_matches(&cookie.domain, &host) {
 				map.insert(cookie.name, cookie.value);
 			}
 		}
 		map
+	}
+
+	fn current_trust(&self) -> Option<String> {
+		self.cookies().remove(TRUST_COOKIE)
+	}
+
+	fn mark_failure(&self) {
+		*self.last_failure.borrow_mut() = current_date();
+		*self.failed_trust.borrow_mut() = self.current_trust();
 	}
 
 	fn has_trust_cookie(&self) -> bool {
@@ -132,8 +150,11 @@ impl Client {
 		if now - *self.last_solve.borrow() < 5 && self.has_trust_cookie() {
 			return Ok(());
 		}
-		// The check failed a moment ago: do not make every request wait 30 seconds again.
-		if now - *self.last_failure.borrow() < FAILED_PAUSE_SECONDS {
+		// The check failed a moment ago with the same cookie: do not make every
+		// request wait again. A new cookie from settings gets a fresh try.
+		if now - *self.last_failure.borrow() < FAILED_PAUSE_SECONDS
+			&& *self.failed_trust.borrow() == self.current_trust()
+		{
 			bail!("{CHECK_FAILED}");
 		}
 
@@ -156,7 +177,7 @@ impl Client {
 				return Ok(());
 			}
 		}
-		*self.last_failure.borrow_mut() = current_date();
+		self.mark_failure();
 		bail!("{CHECK_FAILED}")
 	}
 
@@ -173,7 +194,7 @@ impl Client {
 			self.solve(solve_url)?;
 			let retry = self.decorate(build()?).send()?;
 			if Self::is_challenge(&retry) {
-				*self.last_failure.borrow_mut() = current_date();
+				self.mark_failure();
 				bail!("{CHECK_FAILED}");
 			}
 			retry
