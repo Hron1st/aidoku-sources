@@ -1,11 +1,11 @@
 //! HTTP layer: cookies, user agent and the site's browser check (/_c).
 //!
 //! COM-X answers every page with a redirect to /_c until the browser passes a
-//! JavaScript check. The check pauses while the page is hidden and can ask for
-//! a captcha, so it only passes in a window the reader sees. The source does
-//! not try to pass it on its own: it asks the reader to press «Пройти проверку»
-//! in the settings, then sends the cookies of that window and the WebView user
-//! agent with its own requests.
+//! JavaScript check. The source does not imitate that check. It opens the page
+//! in Aidoku's own WebView (real WebKit on the device) and waits until the site
+//! lets the page through, then sends the WebView cookies and user agent with its
+//! own requests. If that does not happen in time, the reader passes the check
+//! with «Пройти проверку» in the settings.
 
 use crate::{MAIN_URL, RU_URL, base_url, host, is_ru_mirror};
 use aidoku::{
@@ -16,17 +16,25 @@ use aidoku::{
 		html::{Document, Html},
 		js::WebView,
 		net::{Request, Response},
-		std::current_date,
+		std::{current_date, sleep},
 	},
 	prelude::*,
 };
 use core::cell::RefCell;
 
-const CHECK_NEEDED: &str = "COM-X просит пройти проверку браузера. Открой настройки источника и нажми «Пройти проверку» для выбранного адреса.";
+const CHECK_NEEDED: &str = "COM-X не пропустил проверку браузера. Открой настройки источника и нажми «Пройти проверку» для выбранного адреса.";
+const SOLVE_TIMEOUT_SECONDS: i64 = 20;
+/// After a failed check, fail at once for this long instead of waiting again.
+/// New cookies (the button in settings) end the pause at once.
+const FAILED_PAUSE_SECONDS: i64 = 60;
 
 pub struct Client {
 	web_view: RefCell<Option<WebView>>,
 	user_agent: RefCell<Option<String>>,
+	last_solve: RefCell<i64>,
+	last_failure: RefCell<i64>,
+	/// Cookies that were sent when the check failed.
+	failed_cookies: RefCell<Option<String>>,
 }
 
 impl Client {
@@ -34,6 +42,9 @@ impl Client {
 		Self {
 			web_view: RefCell::new(None),
 			user_agent: RefCell::new(None),
+			last_solve: RefCell::new(0),
+			last_failure: RefCell::new(0),
+			failed_cookies: RefCell::new(None),
 		}
 	}
 
@@ -122,13 +133,75 @@ impl Client {
 			.is_some_and(|u| u.contains("/_c?") || u.ends_with("/_c"))
 	}
 
-	/// Sends a request. If the site asks for the browser check, fails at once
-	/// with a hint instead of waiting.
-	fn send(&self, request: Request) -> Result<Response> {
-		let response = self.decorate(request).send()?;
-		if Self::is_challenge(&response) {
+	fn cookie_header(&self) -> String {
+		let mut pairs = self
+			.cookies()
+			.into_iter()
+			.map(|(k, v)| format!("{k}={v}"))
+			.collect::<Vec<_>>();
+		pairs.sort();
+		pairs.join("; ")
+	}
+
+	fn mark_failure(&self) {
+		*self.last_failure.borrow_mut() = current_date();
+		*self.failed_cookies.borrow_mut() = Some(self.cookie_header());
+	}
+
+	/// Opens `url` in the WebView and waits until the site lets the page through
+	/// the check (the page leaves /_c).
+	fn solve(&self, url: &str) -> Result<()> {
+		let now = current_date();
+		// Parallel requests can all hit the check. Do not reopen the page right after a pass.
+		if now - *self.last_solve.borrow() < 5 {
+			return Ok(());
+		}
+		// The check failed a moment ago with the same cookies: do not make every
+		// request wait again.
+		if now - *self.last_failure.borrow() < FAILED_PAUSE_SECONDS
+			&& self.failed_cookies.borrow().as_deref() == Some(self.cookie_header().as_str())
+		{
 			bail!("{CHECK_NEEDED}");
 		}
+
+		self.with_web_view(|wv| wv.load(Request::get(url)?).map_err(AidokuError::from))?;
+
+		let started = current_date();
+		let mut seen_check = false;
+		while current_date() - started < SOLVE_TIMEOUT_SECONDS {
+			sleep(1);
+			let href = self
+				.with_web_view(|wv| wv.eval("location.href").ok())
+				.unwrap_or_default();
+			if href.contains("/_c") {
+				seen_check = true;
+				continue;
+			}
+			// Left the check page for the site itself.
+			if seen_check && href.starts_with("http") {
+				*self.last_solve.borrow_mut() = current_date();
+				*self.last_failure.borrow_mut() = 0;
+				return Ok(());
+			}
+		}
+		// No visible pass in time. The retry of the request decides.
+		Ok(())
+	}
+
+	/// Sends a request, passing the browser check once if the site asks for it.
+	fn send(&self, build: impl Fn() -> Result<Request>, solve_url: &str) -> Result<Response> {
+		let response = self.decorate(build()?).send()?;
+		let response = if Self::is_challenge(&response) {
+			self.solve(solve_url)?;
+			let retry = self.decorate(build()?).send()?;
+			if Self::is_challenge(&retry) {
+				self.mark_failure();
+				bail!("{CHECK_NEEDED}");
+			}
+			retry
+		} else {
+			response
+		};
 		check_status(&response)?;
 		Ok(response)
 	}
@@ -146,7 +219,7 @@ impl Client {
 	}
 
 	pub fn get(&self, url: &str) -> Result<Response> {
-		self.send(Request::get(url)?)
+		self.send(|| Ok(Request::get(url)?), url)
 	}
 
 	pub fn get_string(&self, url: &str) -> Result<String> {
@@ -160,9 +233,13 @@ impl Client {
 
 	pub fn post_form_html(&self, url: &str, body: &str) -> Result<Document> {
 		let response = self.send(
-			Request::post(url)?
-				.header("Content-Type", "application/x-www-form-urlencoded")
-				.body(body.as_bytes()),
+			|| {
+				Ok(Request::post(url)?
+					.header("Content-Type", "application/x-www-form-urlencoded")
+					.body(body.as_bytes()))
+			},
+			// A POST cannot be replayed in the WebView: pass the check on the main page.
+			&format!("{}/", base_url()),
 		)?;
 		Ok(Html::parse_with_url(response.get_data()?, url)?)
 	}
