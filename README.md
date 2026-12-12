@@ -159,10 +159,6 @@ COM-X проверяет браузер, прежде чем показать с
 
 **С компьютера.** Открой remanga.org в Chrome и войди. Нажми F12 → вкладка Application → Cookies → https://remanga.org. Скопируй значение строки `auth:token` (на старой версии сайта `token`).
 
-**С компьютера в 1 клик.** Поставь расширение Violentmonkey или Tampermonkey. Открой ссылку ниже, расширение предложит установить скрипт:
-https://raw.githubusercontent.com/Hron1st/aidoku-sources/main/userscripts/remanga-token.user.js
-Потом открой remanga.org, войди и нажми кнопку «Токен для Aidoku» в правом нижнем углу. Скрипт проверит токен и скопирует его. Токен уходит только на api.remanga.org для проверки.
-
 **С iPhone через Safari.**
 
 1. Добавь любую страницу в закладки Safari.
