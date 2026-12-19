@@ -1,0 +1,249 @@
+{
+  "name": "Hronix",
+  "sources": [
+    {
+      "id": "ru.acomics",
+      "name": "AComics",
+      "version": 20,
+      "iconURL": "icons/ru.acomics-v20.png",
+      "downloadURL": "sources/ru.acomics-v20.aix",
+      "languages": [
+        "ru"
+      ],
+      "contentRating": 1,
+      "altNames": [
+        "Авторские комиксы"
+      ],
+      "baseURL": "https://acomics.ru",
+      "minAppVersion": "0.9.0"
+    },
+    {
+      "id": "ru.comx",
+      "name": "COM-X",
+      "version": 20,
+      "iconURL": "icons/ru.comx-v20.png",
+      "downloadURL": "sources/ru.comx-v20.aix",
+      "languages": [
+        "ru"
+      ],
+      "contentRating": 1,
+      "altNames": [
+        "Com-X",
+        "ComX",
+        "Комикс"
+      ],
+      "baseURL": "https://com-x.life",
+      "minAppVersion": "0.9.0"
+    },
+    {
+      "id": "ru.desu",
+      "name": "Desu",
+      "version": 20,
+      "iconURL": "icons/ru.desu-v20.png",
+      "downloadURL": "sources/ru.desu-v20.aix",
+      "languages": [
+        "ru"
+      ],
+      "contentRating": 2,
+      "baseURL": "https://desu.uno",
+      "minAppVersion": "0.7.1"
+    },
+    {
+      "id": "ru.inkstory",
+      "name": "InkStory",
+      "version": 20,
+      "iconURL": "icons/ru.inkstory-v20.png",
+      "downloadURL": "sources/ru.inkstory-v20.aix",
+      "languages": [
+        "ru"
+      ],
+      "contentRating": 1,
+      "baseURL": "https://inkstory.net",
+      "minAppVersion": "0.7.1"
+    },
+    {
+      "id": "ru.mangahub",
+      "name": "MangaHub",
+      "version": 20,
+      "iconURL": "icons/ru.mangahub-v20.png",
+      "downloadURL": "sources/ru.mangahub-v20.aix",
+      "languages": [
+        "ru"
+      ],
+      "contentRating": 1,
+      "altNames": [
+        "Мангахаб"
+      ],
+      "baseURL": "https://mangahub.ru",
+      "minAppVersion": "0.9.0"
+    },
+    {
+      "id": "ru.mangalib",
+      "name": "MangaLib",
+      "version": 20,
+      "iconURL": "icons/ru.mangalib-v20.png",
+      "downloadURL": "sources/ru.mangalib-v20.aix",
+      "languages": [
+        "ru"
+      ],
+      "contentRating": 1,
+      "baseURL": "https://mangalib.me",
+      "minAppVersion": "0.7.1"
+    },
+    {
+      "id": "ru.mintmanga",
+      "name": "MintManga",
+      "version": 20,
+      "iconURL": "icons/ru.mintmanga-v20.png",
+      "downloadURL": "sources/ru.mintmanga-v20.aix",
+      "languages": [
+        "ru"
+      ],
+      "contentRating": 1,
+      "altNames": [
+        "Минтманга",
+        "МинтМанга"
+      ],
+      "baseURL": "https://2.mintmanga.one",
+      "minAppVersion": "0.9.0"
+    },
+    {
+      "id": "ru.ranobelib",
+      "name": "RanobeLib",
+      "version": 20,
+      "iconURL": "icons/ru.ranobelib-v20.png",
+      "downloadURL": "sources/ru.ranobelib-v20.aix",
+      "languages": [
+        "ru"
+      ],
+      "contentRating": 1,
+      "baseURL": "https://ranobelib.me",
+      "minAppVersion": "0.7.1"
+    },
+    {
+      "id": "ru.readmanga",
+      "name": "ReadManga",
+      "version": 20,
+      "iconURL": "icons/ru.readmanga-v20.png",
+      "downloadURL": "sources/ru.readmanga-v20.aix",
+      "languages": [
+        "ru"
+      ],
+      "contentRating": 0,
+      "altNames": [
+        "Ридманга",
+        "РидМанга"
+      ],
+      "baseURL": "https://b.zazaza.me",
+      "minAppVersion": "0.9.0"
+    },
+    {
+      "id": "ru.remanga",
+      "name": "ReManga",
+      "version": 20,
+      "iconURL": "icons/ru.remanga-v20.png",
+      "downloadURL": "sources/ru.remanga-v20.aix",
+      "languages": [
+        "ru"
+      ],
+      "contentRating": 1,
+      "baseURL": "https://remanga.org",
+      "minAppVersion": "0.7.1"
+    },
+    {
+      "id": "ru.selfmanga",
+      "name": "SelfManga",
+      "version": 20,
+      "iconURL": "icons/ru.selfmanga-v20.png",
+      "downloadURL": "sources/ru.selfmanga-v20.aix",
+      "languages": [
+        "ru"
+      ],
+      "contentRating": 0,
+      "altNames": [
+        "Селфманга",
+        "СелфМанга"
+      ],
+      "baseURL": "https://1.selfmanga.live",
+      "minAppVersion": "0.9.0"
+    },
+    {
+      "id": "ru.senkurocom",
+      "name": "Senkuro",
+      "version": 20,
+      "iconURL": "icons/ru.senkurocom-v20.png",
+      "downloadURL": "sources/ru.senkurocom-v20.aix",
+      "languages": [
+        "ru"
+      ],
+      "contentRating": 2,
+      "altNames": [
+        "Senkuro",
+        "Сенкуро"
+      ],
+      "baseURL": "https://senkuro.com",
+      "minAppVersion": "0.8.4"
+    },
+    {
+      "id": "ru.slashlib",
+      "name": "SlashLib",
+      "version": 20,
+      "iconURL": "icons/ru.slashlib-v20.png",
+      "downloadURL": "sources/ru.slashlib-v20.aix",
+      "languages": [
+        "ru"
+      ],
+      "contentRating": 2,
+      "baseURL": "https://slashlib.me",
+      "minAppVersion": "0.7.1"
+    },
+    {
+      "id": "ru.unicomics",
+      "name": "UniComics",
+      "version": 20,
+      "iconURL": "icons/ru.unicomics-v20.png",
+      "downloadURL": "sources/ru.unicomics-v20.aix",
+      "languages": [
+        "ru"
+      ],
+      "contentRating": 0,
+      "altNames": [
+        "Юникомикс"
+      ],
+      "baseURL": "https://unicomics.ru",
+      "minAppVersion": "0.9.0"
+    },
+    {
+      "id": "ru.usagi",
+      "name": "Usagi",
+      "version": 20,
+      "iconURL": "icons/ru.usagi-v20.png",
+      "downloadURL": "sources/ru.usagi-v20.aix",
+      "languages": [
+        "ru"
+      ],
+      "contentRating": 0,
+      "altNames": [
+        "Усаги"
+      ],
+      "baseURL": "https://web.usagi.one",
+      "minAppVersion": "0.9.0"
+    },
+    {
+      "id": "ru.wamanga",
+      "name": "WaManga",
+      "version": 20,
+      "iconURL": "icons/ru.wamanga-v20.png",
+      "downloadURL": "sources/ru.wamanga-v20.aix",
+      "languages": [
+        "ru"
+      ],
+      "contentRating": 1,
+      "altNames": [
+        "Ваманга"
+      ],
+      "baseURL": "https://wamanga.ru",
+      "minAppVersion": "0.9.0"
+    }
+  ]
+}
